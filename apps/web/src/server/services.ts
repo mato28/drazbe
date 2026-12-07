@@ -1,6 +1,10 @@
 import 'server-only';
+import { type X509Certificate } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import {
+  builtInTrustAnchors,
   ManualIdentityProvider,
+  parseCertificates,
   type ObjectStorage,
   type ServiceContext,
   systemClock,
@@ -33,6 +37,14 @@ function storage(): ObjectStorage {
 
 const vatRegistry: VatRegistry = new ViesVatRegistry();
 
+let timestampTrust: X509Certificate[] | undefined;
+/** Roots of the TSA (TSA_CA_CERT_FILE, else built-in dev roots) for verifying bid time-stamps. */
+function tsaRoots(): X509Certificate[] {
+  const file = serverConfig().TSA_CA_CERT_FILE;
+  timestampTrust ??= file ? parseCertificates(readFileSync(file, 'utf8')) : builtInTrustAnchors();
+  return timestampTrust;
+}
+
 /** Dependencies handed to every core service call. */
 export function serviceContext(): ServiceContext {
   return {
@@ -46,5 +58,6 @@ export function serviceContext(): ServiceContext {
     signatures: new DssSignatureValidator(serverConfig().DSS_URL),
     signaturePolicy: { requireQualified: serverConfig().SIGNATURE_REQUIRE_QUALIFIED },
     vat: vatRegistry,
+    timestampTrust: tsaRoots(),
   };
 }

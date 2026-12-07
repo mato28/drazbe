@@ -9,6 +9,7 @@ import { TokenBucketLimiter } from './token-bucket';
  */
 const LIMITERS = {
   /** Bids, price acceptances and pre-emption matches, per bidder (one shared budget). */
+  // LEGAL-REVIEW: a rate-limited (refused) bid in the final seconds could be contested — see docs/legal-review.md
   bid: new TokenBucketLimiter({ capacity: 5, refillPerSec: 0.5 }),
   /** Live-state reads, per signed-in user or per IP. The live page itself uses the stream. */
   live: new TokenBucketLimiter({ capacity: 10, refillPerSec: 1 }),

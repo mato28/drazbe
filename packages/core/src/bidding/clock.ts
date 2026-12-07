@@ -98,6 +98,7 @@ export function advanceAuction(ctx: BiddingContext, auctionId: string): Promise<
 }
 
 /** One clock tick: advances every auction that may have something due. */
+// LEGAL-REVIEW: no rule for a platform outage during a running auction (extend / repeat / void?) — see docs/legal-review.md
 export async function runClockTick(ctx: BiddingContext): Promise<ClockOutcome[]> {
   const ids = await ctx.uow.repos.auctions.listIdsForClock(ctx.clock.now());
   const outcomes: ClockOutcome[] = [];

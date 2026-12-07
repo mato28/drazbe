@@ -35,17 +35,40 @@ export const serverConfigSchema = z.object({
    * development only, so contracts signed with test certificates are accepted.
    */
   SIGNATURE_REQUIRE_QUALIFIED: z.stringbool().default(true),
+
+  /**
+   * Trusted time-stamping of bids (RFC 3161). `none` disables it (tests, offline dev).
+   * Production needs a qualified TSA from the EU Trusted List (e.g. SI-TSA).
+   */
+  TSA_PROVIDER: z.enum(['none', 'rfc3161']).default('none'),
+  /** RFC 3161 endpoint. Default: DigiCert's public TSA (not qualified; development/staging). */
+  TSA_URL: z.url().default('http://timestamp.digicert.com'),
+  /**
+   * PEM file with the root certificate(s) of the TSA. Unset: built-in roots of DigiCert and
+   * FreeTSA (development only). Used to verify tokens on receipt and in every verification.
+   */
+  TSA_CA_CERT_FILE: z.string().min(1).optional(),
+  TSA_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60_000).default(10_000),
 });
 
-export const workerConfigSchema = serverConfigSchema.extend({
-  WORKER_HEARTBEAT_INTERVAL_MS: z.coerce.number().int().min(1000).default(5000),
-  /** Fallback poll for the notifications outbox (LISTEN/NOTIFY is the primary trigger). */
-  WORKER_OUTBOX_POLL_INTERVAL_MS: z.coerce.number().int().min(500).default(5000),
-  /** Auction clock: how often due transitions (start, price steps, end) are checked. */
-  WORKER_AUCTION_TICK_MS: z.coerce.number().int().min(200).max(5000).default(1000),
-  /** Post-auction jobs (reports, deadline reminders). */
-  WORKER_POST_AUCTION_INTERVAL_MS: z.coerce.number().int().min(1000).default(30_000),
-});
+export const workerConfigSchema = serverConfigSchema
+  .extend({
+    WORKER_HEARTBEAT_INTERVAL_MS: z.coerce.number().int().min(1000).default(5000),
+    /** Fallback poll for the notifications outbox (LISTEN/NOTIFY is the primary trigger). */
+    WORKER_OUTBOX_POLL_INTERVAL_MS: z.coerce.number().int().min(500).default(5000),
+    /** Auction clock: how often due transitions (start, price steps, end) are checked. */
+    WORKER_AUCTION_TICK_MS: z.coerce.number().int().min(200).max(5000).default(1000),
+    /** Post-auction jobs (reports, deadline reminders). */
+    WORKER_POST_AUCTION_INTERVAL_MS: z.coerce.number().int().min(1000).default(30_000),
+    /** Fallback poll for bids without a time-stamp (new bids wake the job immediately). */
+    WORKER_TIMESTAMP_INTERVAL_MS: z.coerce.number().int().min(1000).default(15_000),
+    /** How long the auction report waits for missing bid time-stamps before it is sealed anyway. */
+    TSA_REPORT_WAIT_SEC: z.coerce.number().int().min(0).max(86_400).default(900),
+  })
+  .refine((c) => c.NODE_ENV !== 'production' || c.TSA_PROVIDER !== 'none', {
+    message: 'TSA_PROVIDER must be set in production: bids need trusted time-stamps',
+    path: ['TSA_PROVIDER'],
+  });
 
 export type ServerConfig = z.infer<typeof serverConfigSchema>;
 export type WorkerConfig = z.infer<typeof workerConfigSchema>;

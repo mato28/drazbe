@@ -7,6 +7,7 @@ import { type DocumentContent } from '../registrations/statement';
 import { type SignatureValidationReport, type SignatureValidator } from '../signatures/validator';
 import { DomainError } from '../errors';
 import { ManualIdentityProvider } from '../identity/provider';
+import { testTsaTrust } from './test-tsa';
 
 export class MemoryStorage implements ObjectStorage {
   readonly objects = new Map<string, { body: Uint8Array; contentType: string }>();
@@ -74,6 +75,7 @@ export function createHarness(databaseUrl: string): Harness {
     signatures,
     signaturePolicy: { requireQualified: true },
     vat: { lookup: () => Promise.resolve({ status: 'NOT_FOUND' }) },
+    timestampTrust: testTsaTrust(),
   };
 
   const user = async (role: 'TRUSTEE' | 'BIDDER') => {

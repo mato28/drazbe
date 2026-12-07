@@ -1,5 +1,6 @@
 import {
   auctionService,
+  type BidTimestampCheck,
   descendingSchedule,
   formatIban,
   getAuctionOutcome,
@@ -76,6 +77,23 @@ function duration(sec: number): string {
   if (sec < 60) return `${sec} s`;
   const min = sec / 60;
   return Number.isInteger(min) ? `${min} min` : `${sec} s`;
+}
+
+function TimestampBadge({ timestamps }: { timestamps: BidTimestampCheck[] }) {
+  const count = (status: BidTimestampCheck['status']) =>
+    timestamps.filter((t) => t.status === status).length;
+  const [valid, pending, invalid] = [count('VALID'), count('PENDING'), count('INVALID')];
+  if (invalid > 0) {
+    return <Badge variant="destructive">Neveljavni žigi: {invalid} – preverite takoj</Badge>;
+  }
+  if (pending > 0) {
+    return (
+      <Badge variant="warning">
+        Žigosanih {valid} od {timestamps.length} (čaka {pending})
+      </Badge>
+    );
+  }
+  return <Badge variant="success">Vse ponudbe ({valid}) imajo veljaven časovni žig</Badge>;
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -179,6 +197,11 @@ export default async function AuctionPage({ params }: { params: Promise<{ auctio
                 <Badge variant="destructive">Napaka v verigi ponudb – preverite takoj</Badge>
               )}
             </Row>
+            {outcome.verification.timestamps.length > 0 && (
+              <Row label="Časovni žigi (TSA)">
+                <TimestampBadge timestamps={outcome.verification.timestamps} />
+              </Row>
+            )}
             {post && (
               <Row label="Zapisnik o dražbi">
                 {post.reports.full ? (

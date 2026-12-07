@@ -28,6 +28,9 @@ x-app-env: &app-env
   MAIL_FROM: Domik (test) <no-reply@${APP_HOST}>
   DSS_URL: http://dss:8080
   SIGNATURE_REQUIRE_QUALIFIED: 'false'
+  # Bid time-stamps from DigiCert's public TSA (not qualified; production needs a qualified one).
+  TSA_PROVIDER: rfc3161
+  TSA_URL: ${TSA_URL:-http://timestamp.digicert.com}
   ALLOW_DEMO_DATA: 'true'
   SEED_PASSWORD: ${SEED_PASSWORD}
 

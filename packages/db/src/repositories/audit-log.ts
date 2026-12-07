@@ -15,6 +15,7 @@ export interface AuditEntry {
 }
 
 /** Append-only. Values in before/after must be JSON-serializable (convert bigint to string). */
+// LEGAL-REVIEW: audit log (phase changes, auction end, trustee actions) is append-only but not hash-chained or time-stamped — see docs/legal-review.md
 export function auditLogRepository(db: Executor) {
   return {
     async append(entry: AuditEntry): Promise<AuditLogRow> {

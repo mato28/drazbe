@@ -6,7 +6,13 @@ import {
   notificationsOutboxRepository,
   parseAuctionEvent,
 } from '@domik/db';
-import { auctionClock, generateAuctionReports, runSaleReminders, systemClock } from '@domik/core';
+import {
+  auctionClock,
+  generateAuctionReports,
+  runSaleReminders,
+  systemClock,
+  timestampPendingBids,
+} from '@domik/core';
 import { renderDocumentPdf } from '@domik/pdf';
 import { createS3Storage } from '@domik/storage';
 import { loadWorkerConfig } from '@domik/shared/config';
@@ -16,6 +22,8 @@ import { createLogger } from './logger';
 import { createSmtpMailer } from './mailer';
 import { startOutboxLoop } from './outbox-loop';
 import { startPostAuctionLoop } from './post-auction-loop';
+import { startTimestampLoop } from './timestamp-loop';
+import { createTimestampProvider, loadTimestampTrust } from './timestamping';
 
 const config = loadWorkerConfig();
 const logger = createLogger('worker', config.LOG_LEVEL);
@@ -60,7 +68,15 @@ const storage = createS3Storage({
   secretAccessKey: config.S3_SECRET_ACCESS_KEY,
   forcePathStyle: config.S3_FORCE_PATH_STYLE,
 });
-const reportCtx = { ...clockCtx, storage, pdf: { render: renderDocumentPdf } };
+const timestampTrust = loadTimestampTrust(config);
+const timestamps = createTimestampProvider(config, timestampTrust);
+const reportCtx = {
+  ...clockCtx,
+  storage,
+  pdf: { render: renderDocumentPdf },
+  timestampTrust,
+  timestampWaitSec: config.TSA_PROVIDER === 'none' ? 0 : config.TSA_REPORT_WAIT_SEC,
+};
 const stopPostAuction = await startPostAuctionLoop({
   jobs: {
     listAuctionsNeedingReport: () => auctionsRepository(dbHandle.db).listIdsNeedingReport(),
@@ -79,6 +95,26 @@ const stopPostAuction = await startPostAuctionLoop({
 });
 logger.info('post-auction jobs started (reports, sale reminders)');
 
+const TIMESTAMP_BATCH = 50;
+const stopTimestamps =
+  config.TSA_PROVIDER === 'none'
+    ? () => Promise.resolve()
+    : await startTimestampLoop({
+        pass: () => timestampPendingBids({ ...clockCtx, timestamps }, { limit: TIMESTAMP_BATCH }),
+        batchSize: TIMESTAMP_BATCH,
+        intervalMs: config.WORKER_TIMESTAMP_INTERVAL_MS,
+        logger,
+        subscribe: (onWake) =>
+          dbHandle.listen(AUCTION_EVENTS_CHANNEL, (payload) => {
+            if (parseAuctionEvent(payload)?.type === 'bid') onWake();
+          }),
+      });
+logger.info(
+  config.TSA_PROVIDER === 'none'
+    ? 'bid time-stamping DISABLED (TSA_PROVIDER=none)'
+    : `bid time-stamping started (TSA ${timestamps.name})`,
+);
+
 let shuttingDown = false;
 async function shutdown(signal: NodeJS.Signals): Promise<void> {
   if (shuttingDown) return;
@@ -87,6 +123,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   stopHeartbeat();
   await stopAuctionClock();
   await stopPostAuction();
+  await stopTimestamps();
   await stopOutbox();
   mailer.close();
   await dbHandle.close();

@@ -7,6 +7,7 @@ export interface Clock {
   now(): Date;
 }
 
+// LEGAL-REVIEW: server time is authoritative, but clock synchronisation (NTP) is not monitored or documented — see docs/legal-review.md
 export const systemClock: Clock = {
   now: () => new Date(),
 };

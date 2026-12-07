@@ -80,3 +80,19 @@ export {
   type SaleView,
   type TrusteePostAuctionView,
 } from './post-auction/views';
+export {
+  NoopTimestampProvider,
+  Rfc3161TimestampProvider,
+  TimestampError,
+  type TimestampProvider,
+  type TimestampResult,
+} from './timestamping/provider';
+export {
+  checkBidTimestamp,
+  timestampPendingBids,
+  type BidTimestampCheck,
+  type TimestampPass,
+} from './timestamping/service';
+export { parseCertificates, verifyTimeStampToken } from './timestamping/rfc3161';
+export { builtInTrustAnchors } from './timestamping/trust-anchors';
+export { exportBidEvidence, type EvidenceFile } from './timestamping/evidence';

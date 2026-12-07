@@ -67,7 +67,7 @@ New bidders can self-register at `/registracija`; the email OTP arrives in Mailp
 | `pnpm db:migrate`                    | Apply migrations                                    |
 | `pnpm db:studio`                     | Drizzle Studio                                      |
 | `pnpm services:up` / `services:down` | Start / stop dev services (data is kept in volumes) |
-| `pnpm verify-auction <id>`           | Re-verify an auction's bid hash chain               |
+| `pnpm verify-auction <id>`           | Re-verify bid chain + time-stamps (`--export`)      |
 | `pnpm demo-auction <kind>`           | Dev only: auction starting in ~1 min, bidders ready |
 | `pnpm dss:up`                        | Build + start EU DSS (signature validation, :8089)  |
 | `pnpm sign-test-pdf <in> <out> <name>` | Dev only: sign a PDF with a test certificate      |
@@ -279,6 +279,17 @@ pnpm sign-test-pdf pogodba-kupec.pdf pogodba-podpisana.pdf "Upravitelj"  # count
   `bids.tsa_token` once. Bid inserts must continue the per-auction `seq` / `prev_hash` chain.
 - `bids.hash = sha256(prevHash|auctionId|pseudonym|amountCents|serverTimeISO|seq)`, genesis
   `sha256(auctionId)`; `pnpm verify-auction <id>` recomputes it.
+- Trusted time-stamps (RFC 3161): the worker sends each new bid's `hash` to a TSA
+  (`TSA_PROVIDER=rfc3161`, `TSA_URL`) and stores the token in `bids.tsa_token`. A token is
+  stored only after it verifies (imprint, nonce, CMS signature, ESS signing-certificate, TSA
+  chain to `TSA_CA_CERT_FILE` / built-in dev roots). If the TSA is down the job retries; the
+  auction report waits up to `TSA_REPORT_WAIT_SEC` for missing stamps. Verification flags a
+  bid whose server time is more than 5 s after the TSA time (server clock ahead).
+  `pnpm verify-auction <id> --export <dir>` writes per bid the hashed text and its token, so
+  anyone can check with `openssl ts -verify -data bid-0001.txt -token_in -in bid-0001.tst
+  -CAfile tsa-roots.pem`. Code: `packages/core/src/timestamping/`.
+- Production must use a **qualified** TSA (EU Trusted List); DigiCert/FreeTSA are for
+  development and staging only (see `docs/legal-review.md` #27).
 - DB tests (`pnpm --filter @domik/db test`) start a throwaway Postgres 16 with testcontainers
   (needs Docker), or use `TEST_DATABASE_URL` pointing at an empty database.
 

@@ -7,7 +7,9 @@ import {
   formatDateTime,
 } from '@domik/shared';
 import { configOf } from '../auctions/service';
+import { type X509Certificate } from 'node:crypto';
 import { verifyAuction, type AuctionVerification } from '../bidding/verify';
+import { type BidTimestampCheck } from '../timestamping/service';
 import { genesisHash } from '../bidding/hash';
 import { type ServiceContext } from '../context';
 import { storeGeneratedDocument } from '../documents/service';
@@ -58,6 +60,34 @@ export interface AuctionReportData {
   history: AuditLogRow[];
   verification: AuctionVerification;
   generatedAt: Date;
+}
+
+function tsaCell(t: BidTimestampCheck | undefined): string {
+  if (!t || t.status === 'PENDING') return 'manjka';
+  if (t.status === 'INVALID' || !t.genTime) return 'NEVELJAVEN';
+  return formatTimestamp(t.genTime);
+}
+
+/** Trusted time-stamps: who issued them, coverage, and how anyone can re-check them. */
+export function timestampSection(timestamps: BidTimestampCheck[]): DocumentSection {
+  const valid = timestamps.filter((t) => t.status === 'VALID');
+  const pending = timestamps.filter((t) => t.status === 'PENDING').length;
+  const invalid = timestamps.filter((t) => t.status === 'INVALID').length;
+  const tsas = [...new Set(valid.map((t) => t.tsaName).filter((n): n is string => !!n))];
+  return {
+    heading: 'Časovni žigi (RFC 3161)',
+    paragraphs: [
+      'Za vsako ponudbo je neodvisni izdajatelj časovnih žigov (TSA) podpisal njeno zgoščeno vrednost. Žig dokazuje, da je ponudba z vsemi podatki (znesek, čas strežnika, dražitelj, zaporedna številka) obstajala nespremenjena najpozneje ob času žiga. Ker zgoščena vrednost vsake ponudbe vključuje prejšnjo, žig zadnje ponudbe potrjuje tudi vse predhodne.',
+      'Neodvisno preverjanje: openssl ts -verify -digest <zgoščena vrednost ponudbe> -in <žeton> -CAfile <korensko potrdilo TSA>. Žetoni so shranjeni ob ponudbah in so na voljo na zahtevo.',
+    ],
+    rows: [
+      ['Izdajatelj žigov', tsas.join('; ') || '—'],
+      [
+        'Ponudbe z veljavnim žigom',
+        `${String(valid.length)} od ${String(timestamps.length)}${pending ? ` (brez žiga: ${String(pending)})` : ''}${invalid ? ` (NEVELJAVNIH: ${String(invalid)})` : ''}`,
+      ],
+    ],
+  };
 }
 
 /** Phase changes and extensions, in order, from the audit log. */
@@ -143,6 +173,7 @@ export function reportEvents(history: AuditLogRow[]): [string, string][] {
 export function buildAuctionReport(d: AuctionReportData, withIdentities: boolean): DocumentContent {
   const a = d.auction;
   const byReg = new Map(d.participants.map((p) => [p.registrationId, p]));
+  const tsaBySeq = new Map(d.verification.timestamps.map((t) => [t.seq, t]));
   const winner = a.leadingRegistrationId ? byReg.get(a.leadingRegistrationId) : undefined;
   const who = (p: ReportParticipant | undefined, pseudonym: string) =>
     withIdentities && p ? `${pseudonym} – ${p.name}` : pseudonym;
@@ -231,6 +262,7 @@ export function buildAuctionReport(d: AuctionReportData, withIdentities: boolean
               columns: [
                 { label: 'Št.', width: 0.5, align: 'right' as const },
                 { label: 'Čas strežnika', width: 2 },
+                { label: 'Časovni žig TSA', width: 2 },
                 { label: 'Dražitelj', width: withIdentities ? 3 : 1.4 },
                 { label: 'Vrsta', width: 1.3 },
                 { label: 'Znesek', width: 1.5, align: 'right' as const },
@@ -238,6 +270,7 @@ export function buildAuctionReport(d: AuctionReportData, withIdentities: boolean
               rows: d.bids.map((b) => [
                 String(b.seq),
                 formatTimestamp(b.serverTime),
+                tsaCell(tsaBySeq.get(b.seq)),
                 who(byReg.get(b.registrationId), b.pseudonym),
                 BID_KIND_LABEL[b.kind],
                 formatCents(b.amountCents),
@@ -259,6 +292,7 @@ export function buildAuctionReport(d: AuctionReportData, withIdentities: boolean
         rows: [['0', genesisHash(a.id)], ...d.bids.map((b) => [String(b.seq), b.hash])],
       },
     },
+    ...(d.bids.length === 0 ? [] : [timestampSection(d.verification.timestamps)]),
     {
       heading: 'Preverjanje celovitosti',
       rows: [
@@ -299,7 +333,7 @@ export function buildAuctionReport(d: AuctionReportData, withIdentities: boolean
 }
 
 async function loadReportData(
-  ctx: Pick<ServiceContext, 'uow' | 'clock'>,
+  ctx: Pick<ReportContext, 'uow' | 'clock' | 'timestampTrust'>,
   auctionId: string,
 ): Promise<AuctionReportData | null> {
   const { repos } = ctx.uow;
@@ -340,12 +374,21 @@ async function loadReportData(
   };
 }
 
-export type ReportContext = Pick<ServiceContext, 'uow' | 'clock' | 'storage' | 'pdf'>;
+export interface ReportContext extends Pick<ServiceContext, 'uow' | 'clock' | 'storage' | 'pdf'> {
+  /** Roots of the trusted TSAs (default: built-in development anchors). */
+  timestampTrust?: readonly X509Certificate[];
+  /**
+   * When set, the report waits up to this long after closing for every bid to get its
+   * time-stamp; after that it is sealed anyway and lists the missing ones.
+   */
+  timestampWaitSec?: number;
+}
 
 /**
  * Renders and stores both versions of the auction report (full + public), each with its
  * SHA-256. Idempotent: does nothing if the full report already exists. Called by the worker.
  */
+// LEGAL-REVIEW: the report PDF is not sealed (no e-seal, trustee signature or time-stamp) — see docs/legal-review.md
 export async function generateAuctionReports(
   ctx: ReportContext,
   auctionId: string,
@@ -354,6 +397,12 @@ export async function generateAuctionReports(
   if (existing.some((d) => d.kind === 'AUCTION_REPORT')) return null;
   const data = await loadReportData(ctx, auctionId);
   if (!data) return null;
+  const waitUntil =
+    ctx.timestampWaitSec && data.auction.closedAt
+      ? data.auction.closedAt.getTime() + ctx.timestampWaitSec * 1000
+      : 0;
+  const pending = data.verification.timestamps.some((t) => t.status === 'PENDING');
+  if (pending && ctx.clock.now().getTime() < waitUntil) return null; // retried by the worker
 
   const number = String(data.auction.number);
   const store = async (withIdentities: boolean) =>

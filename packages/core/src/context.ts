@@ -1,3 +1,4 @@
+import { type X509Certificate } from 'node:crypto';
 import type { UnitOfWork } from '@domik/db';
 import { type Role } from './auth/roles';
 import { type Clock } from './clock';
@@ -42,4 +43,6 @@ export interface ServiceContext {
   signaturePolicy: SignaturePolicy;
   /** VAT register for pre-filling company name/address from a tax number. */
   vat: VatRegistry;
+  /** Roots of the trusted TSAs for verifying bid time-stamps; default: built-in dev roots. */
+  timestampTrust?: readonly X509Certificate[];
 }

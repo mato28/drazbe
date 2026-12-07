@@ -166,6 +166,7 @@ async function recordBid(
   await tx.auctionEvents.publish({ auctionId: before.id, type: 'bid' });
 }
 
+// LEGAL-REVIEW: refused bid attempts, the bidder's IP and a bid receipt are not recorded; bids rely on the login session only — see docs/legal-review.md
 /** ASCENDING (or descending continued as ascending): a binding, irrevocable bid. */
 export function placeBid(
   ctx: BiddingContext,

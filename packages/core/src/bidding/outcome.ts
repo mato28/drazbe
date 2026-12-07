@@ -85,6 +85,7 @@ export async function getAuctionOutcome(
       headHash: '',
       problems: [],
       priceConsistent: false,
+      timestamps: [],
     },
   };
 }

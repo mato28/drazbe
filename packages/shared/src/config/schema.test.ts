@@ -46,4 +46,18 @@ describe('loadWorkerConfig', () => {
   it('enforces a minimum heartbeat interval', () => {
     expect(() => loadWorkerConfig({ ...validEnv, WORKER_HEARTBEAT_INTERVAL_MS: '10' })).toThrow();
   });
+
+  it('time-stamping is off by default outside production', () => {
+    const config = loadWorkerConfig(validEnv);
+    expect(config.TSA_PROVIDER).toBe('none');
+    expect(config.TSA_REPORT_WAIT_SEC).toBe(900);
+  });
+
+  it('production requires a time-stamping authority', () => {
+    const prod = { ...validEnv, NODE_ENV: 'production' };
+    expect(() => loadWorkerConfig(prod)).toThrow(/TSA_PROVIDER/);
+    expect(loadWorkerConfig({ ...prod, TSA_PROVIDER: 'rfc3161' }).TSA_URL).toBe(
+      'http://timestamp.digicert.com',
+    );
+  });
 });

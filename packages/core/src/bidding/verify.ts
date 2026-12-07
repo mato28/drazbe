@@ -1,15 +1,29 @@
+import { type X509Certificate } from 'node:crypto';
 import { type BiddingContext } from './engine';
 import { type ChainVerification, verifyBidChain } from './hash';
+import { builtInTrustAnchors } from '../timestamping/trust-anchors';
+import { type BidTimestampCheck, checkBidTimestamp } from '../timestamping/service';
 
 export interface AuctionVerification extends ChainVerification {
   auctionId: string;
   /** Final price stored on the auction agrees with the bid log. */
   priceConsistent: boolean;
+  /** Trusted (RFC 3161) time-stamp of every bid, in seq order. */
+  timestamps: BidTimestampCheck[];
 }
 
-/** Re-verifies the stored bid log of an auction (court evidence). */
+export interface VerifyContext extends Pick<BiddingContext, 'uow'> {
+  /** Roots of the trusted TSAs; default: the built-in development anchors. */
+  timestampTrust?: readonly X509Certificate[];
+}
+
+/**
+ * Re-verifies the stored bid log of an auction (court evidence): the hash chain, the final
+ * price, and every attached time-stamp token. A bid still waiting for its time-stamp is not
+ * an error; an invalid token is.
+ */
 export async function verifyAuction(
-  ctx: Pick<BiddingContext, 'uow'>,
+  ctx: VerifyContext,
   auctionId: string,
 ): Promise<AuctionVerification | null> {
   const { repos } = ctx.uow;
@@ -22,10 +36,20 @@ export async function verifyAuction(
   const priceConsistent = last
     ? auction.currentPriceCents === last.amountCents
     : auction.type === 'DESCENDING' || auction.currentPriceCents === null;
+  const trust = ctx.timestampTrust ?? builtInTrustAnchors();
+  const timestamps = bids.map((b) => checkBidTimestamp(b, trust));
+  const problems = [
+    ...result.problems,
+    ...timestamps.flatMap((t) =>
+      t.problems.map((p) => ({ seq: t.seq, problem: `time-stamp: ${p}` })),
+    ),
+  ];
   return {
     ...result,
+    problems,
     auctionId,
     priceConsistent,
-    valid: result.valid && priceConsistent,
+    timestamps,
+    valid: problems.length === 0 && priceConsistent,
   };
 }

@@ -16,18 +16,21 @@ export interface BidHashInput {
   seq: number;
 }
 
+/** The exact UTF-8 text a bid hash is computed over (also handed to experts as evidence). */
+export function bidHashPreimage(b: BidHashInput): string {
+  return [
+    b.prevHash,
+    b.auctionId,
+    b.pseudonym,
+    b.amountCents.toString(),
+    b.serverTime.toISOString(),
+    String(b.seq),
+  ].join('|');
+}
+
 /** sha256(prevHash | auctionId | bidderPseudonym | amountCents | serverTimeISO | seq), see CLAUDE.md. */
 export function bidHash(b: BidHashInput): string {
-  return sha256(
-    [
-      b.prevHash,
-      b.auctionId,
-      b.pseudonym,
-      b.amountCents.toString(),
-      b.serverTime.toISOString(),
-      String(b.seq),
-    ].join('|'),
-  );
+  return sha256(bidHashPreimage(b));
 }
 
 export interface ChainBid extends BidHashInput {

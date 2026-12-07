@@ -174,11 +174,10 @@ describe('ascending: placeBid', () => {
     try {
       h.clock.set(at(10));
       await bid(f.bidders[0]!.actor, f.auction.id, 10_000_000n);
-      await expect.poll(() => received.length, { timeout: 5000 }).toBeGreaterThan(0);
-      expect(received.map((p) => JSON.parse(p) as unknown)).toContainEqual({
-        auctionId: f.auction.id,
-        type: 'bid',
-      });
+      // Other test files share the channel: wait for this auction's event, not just any.
+      await expect
+        .poll(() => received.map((p) => JSON.parse(p) as unknown), { timeout: 5000 })
+        .toContainEqual({ auctionId: f.auction.id, type: 'bid' });
     } finally {
       await unlisten();
     }

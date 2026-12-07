@@ -97,7 +97,8 @@ UI language: **Slovenian**. Code, comments, commits: **English**.
 - `audit_log` for every state change (actor, action, before/after, timestamp). Append-only.
 - Bid placement runs in ONE transaction with `SELECT ... FOR UPDATE` on the auction row.
 - Timestamping (qualified TSA) is an async worker job behind an interface `TimestampProvider`
-  (impl: `NoopProvider`, `Rfc3161Provider` for dev with FreeTSA, later `SiTsaProvider`/`RekonoProvider`).
+  (impl: `NoopTimestampProvider`, `Rfc3161TimestampProvider` — any RFC 3161 TSA; dev/staging use
+  DigiCert's public TSA, production a qualified TSA such as SI-TSA via `TSA_URL`/`TSA_CA_CERT_FILE`).
 - Auth providers behind interface `IdentityProvider` (MVP: manual verification; later SI-PASS, cert login).
 
 ## Money flow
