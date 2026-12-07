@@ -39,6 +39,16 @@ const templates = {
     depositAmount: z.string(),
     url: z.string(),
   }),
+  'bid.receipt': z.object({
+    lotTitle: z.string(),
+    kind: z.string(),
+    amount: z.string(),
+    serverTime: z.string(),
+    seq: z.string(),
+    pseudonym: z.string(),
+    hash: z.string(),
+    url: z.string(),
+  }),
   'auction.won': z.object({
     lotTitle: z.string(),
     price: z.string(),
@@ -195,6 +205,19 @@ const renderers: Record<TemplateName, (payload: unknown) => RenderedEmail> = {
       'Plačilo varščine je potrjeno',
       [`upravitelj je potrdil prejem varščine ${p.depositAmount} za dražbo »${p.lotTitle}«.`],
       { label: 'Odpri prijavo', url: p.url },
+    );
+  },
+  'bid.receipt': (payload) => {
+    const p = templates['bid.receipt'].parse(payload);
+    return message(
+      `Potrdilo o oddani ponudbi ${p.amount}`,
+      [
+        `na dražbi »${p.lotTitle}« je bila zabeležena vaša ponudba (${p.kind}) v znesku ${p.amount}.`,
+        `Čas strežnika: ${p.serverTime}. Zaporedna številka: ${p.seq}. Oznaka dražitelja: ${p.pseudonym}.`,
+        `Zgoščena vrednost ponudbe (SHA-256): ${p.hash}`,
+        'Ponudba je zavezujoča in nepreklicna. Če je niste oddali vi, takoj obvestite upravitelja.',
+      ],
+      { label: 'Odpri dražbo', url: p.url },
     );
   },
   'auction.won': (payload) => {

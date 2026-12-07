@@ -87,6 +87,8 @@ export const registrationStatus = pgEnum('registration_status', [
 
 export const bidKind = pgEnum('bid_kind', ['BID', 'ACCEPT', 'PREEMPTION_MATCH']);
 
+export const bidAttemptOutcome = pgEnum('bid_attempt_outcome', ['ACCEPTED', 'REFUSED']);
+
 export const notificationChannel = pgEnum('notification_channel', ['EMAIL']);
 
 export const notificationStatus = pgEnum('notification_status', [

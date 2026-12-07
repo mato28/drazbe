@@ -52,6 +52,25 @@ const outbox = async (template: string, recipient: string) =>
     (r) => r.recipient === recipient,
   );
 const reg = (id: string) => h.ctx.uow.repos.auctionRegistrations.findById(id);
+/**
+ * Runs the (global) reminder job and returns how many reminders it queued for this auction.
+ * Other test files share the database and may have sales due at the same simulated time.
+ */
+async function remindersFor(auctionId: string): Promise<number> {
+  const count = async () =>
+    (
+      await Promise.all(
+        ['sale.reminder', 'sale.overdue'].map((t) =>
+          h.ctx.uow.repos.notificationsOutbox.listByTemplate(t),
+        ),
+      )
+    )
+      .flat()
+      .filter((r) => JSON.stringify(r.payload).includes(auctionId)).length;
+  const before = await count();
+  await runSaleReminders(h.ctx);
+  return (await count()) - before;
+}
 
 /** 3 bidders; bidder 0 bids the starting price, bidder 1 outbids; the clock ends the auction. */
 async function endedAuction(): Promise<LiveFixture & { buyer: Actor }> {
@@ -195,12 +214,12 @@ describe('post-auction: complete flow', () => {
 
     // Reminders: 3 days before the down-payment deadline, once; then overdue to both.
     h.clock.set(after(signedAt, 11));
-    expect(await runSaleReminders(h.ctx)).toBe(0);
+    expect(await remindersFor(id)).toBe(0);
     h.clock.set(after(signedAt, 13));
-    expect(await runSaleReminders(h.ctx)).toBe(1);
-    expect(await runSaleReminders(h.ctx)).toBe(0);
+    expect(await remindersFor(id)).toBe(1);
+    expect(await remindersFor(id)).toBe(0);
     h.clock.set(after(signedAt, 16));
-    expect(await runSaleReminders(h.ctx)).toBe(2);
+    expect(await remindersFor(id)).toBe(2);
     expect(await outbox('sale.overdue', await emailOf(f.trustee))).toHaveLength(1);
 
     // Steps in order; out-of-order and missing references are refused.
@@ -216,7 +235,7 @@ describe('post-auction: complete flow', () => {
     );
     const done = await step('REGISTERED', 'Dn 5678/2030');
     expect(done).toMatchObject({ status: 'REGISTERED', registrationRef: 'Dn 5678/2030' });
-    expect(await runSaleReminders(h.ctx)).toBe(0); // nothing open any more
+    expect(await remindersFor(id)).toBe(0); // nothing open any more
 
     // Refunds: IBANs from the bidder (own) or the trustee; never another bidder's.
     expect(
@@ -304,7 +323,7 @@ describe('post-auction: other outcomes', () => {
     const f = await endedAuction();
     const sale = (await h.ctx.uow.repos.sales.findByAuctionId(f.auction.id))!;
     h.clock.set(sale.contractDeadline);
-    expect(await runSaleReminders(h.ctx)).toBe(2); // overdue: buyer + trustee
+    expect(await remindersFor(f.auction.id)).toBe(2); // overdue: buyer + trustee
     expect(
       (await domainError(sales.declareDefault(h.ctx, f.trustee, f.auction.id, 'x'))).code,
     ).toBe('VALIDATION');
@@ -323,7 +342,7 @@ describe('post-auction: other outcomes', () => {
     expect(
       (await domainError(sales.declareDefault(h.ctx, f.trustee, f.auction.id, 'še enkrat'))).code,
     ).toBe('CONFLICT');
-    expect(await runSaleReminders(h.ctx)).toBe(0);
+    expect(await remindersFor(f.auction.id)).toBe(0);
   });
 
   it('contract signed on paper: scan + signing date conclude the contract', async () => {

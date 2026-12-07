@@ -16,7 +16,7 @@ import {
 import { cents, id, tstz } from './_common';
 import { users } from './auth';
 import { auctionRegistrations, auctions } from './domain';
-import { bidKind, notificationChannel, notificationStatus } from './enums';
+import { bidAttemptOutcome, bidKind, notificationChannel, notificationStatus } from './enums';
 
 export const bids = pgTable(
   'bids',
@@ -50,6 +50,48 @@ export const bids = pgTable(
     check('bids_seq_positive', sql`${t.seq} > 0`),
     check('bids_amount_positive', sql`${t.amountCents} > 0`),
     check('bids_hash_hex', sql`${t.hash} ~ '^[0-9a-f]{64}$' AND ${t.prevHash} ~ '^[0-9a-f]{64}$'`),
+  ],
+);
+
+/**
+ * Every bid submission that reached the engine, accepted or refused, with request metadata.
+ * Refusals (too late, too low, rate-limited, not eligible, ...) are kept so a bidder's claim
+ * "my bid was refused" can be checked. Accepted rows point to the bid and are written in the
+ * bid's transaction.
+ */
+export const bidAttempts = pgTable(
+  'bid_attempts',
+  {
+    id: id(),
+    auctionId: uuid()
+      .notNull()
+      .references(() => auctions.id, { onDelete: 'restrict' }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    /** NULL when the user is not registered for the auction. */
+    registrationId: uuid().references(() => auctionRegistrations.id, { onDelete: 'restrict' }),
+    kind: bidKind().notNull(),
+    /** Amount bid, or the price the bidder confirmed (ACCEPT / PREEMPTION_MATCH). */
+    amountCents: cents(),
+    outcome: bidAttemptOutcome().notNull(),
+    bidId: uuid().references(() => bids.id, { onDelete: 'restrict' }),
+    /** DomainError code (CONFLICT, VALIDATION, RATE_LIMITED, ...) of a refusal. */
+    reasonCode: text(),
+    /** Message shown to the bidder. */
+    reason: text(),
+    /** Server time the request was received. */
+    receivedAt: tstz().notNull(),
+    ipAddress: text(),
+    userAgent: text(),
+    idempotencyKey: uuid(),
+  },
+  (t) => [
+    index().on(t.auctionId, t.receivedAt),
+    check(
+      'bid_attempts_outcome_consistent',
+      sql`(${t.outcome} = 'ACCEPTED') = (${t.bidId} IS NOT NULL)`,
+    ),
   ],
 );
 

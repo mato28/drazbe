@@ -37,6 +37,7 @@ export type {
 export * from './bidding/hash';
 export * from './bidding/rules';
 export * as biddingService from './bidding/engine';
+export { recordRefusedBidAttempt, type BidAttempt, type RequestMeta } from './bidding/attempts';
 export * as auctionClock from './bidding/clock';
 export type { BidResult, BiddingContext } from './bidding/engine';
 export type { ClockOutcome } from './bidding/clock';

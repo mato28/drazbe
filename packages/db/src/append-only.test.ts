@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { createDb, type DbHandle } from './client';
-import { auditLog, bids } from './schema';
+import { auditLog, bidAttempts, bids } from './schema';
 import { chainedBid, createAuctionFixture, dbError, sha256Hex } from './testing/fixtures';
 
 let handle: DbHandle;
@@ -165,5 +165,56 @@ describe('audit_log table is append-only', () => {
     await entry();
     const msg = await dbError(handle.db.execute(sql`TRUNCATE ${auditLog}`));
     expect(msg).toMatch(/TRUNCATE on table "audit_log" is not allowed/);
+  });
+});
+
+describe('bid_attempts table is append-only', () => {
+  async function refusedAttempt() {
+    const f = await createAuctionFixture(handle.db);
+    const attempt = await f.repos.bidAttempts.append({
+      auctionId: f.auction.id,
+      userId: f.bidder.userId,
+      registrationId: f.registration.id,
+      kind: 'BID',
+      amountCents: 1n,
+      outcome: 'REFUSED',
+      reasonCode: 'VALIDATION',
+      reason: 'too low',
+      receivedAt: new Date(),
+    });
+    return { ...f, attempt };
+  }
+
+  it('accepts inserts and lists them with the pseudonym', async () => {
+    const { repos, auction, registration } = await refusedAttempt();
+    const [row] = await repos.bidAttempts.listByAuction(auction.id);
+    expect(row).toMatchObject({ outcome: 'REFUSED', pseudonym: registration.pseudonym });
+  });
+
+  it('blocks UPDATE and DELETE', async () => {
+    const { attempt } = await refusedAttempt();
+    expect(
+      await dbError(
+        handle.db.execute(sql`UPDATE ${bidAttempts} SET reason = 'ok' WHERE id = ${attempt.id}`),
+      ),
+    ).toMatch(/append-only/);
+    expect(
+      await dbError(handle.db.execute(sql`DELETE FROM ${bidAttempts} WHERE id = ${attempt.id}`)),
+    ).toMatch(/append-only/);
+  });
+
+  it('an ACCEPTED attempt must reference its bid', async () => {
+    const f = await createAuctionFixture(handle.db);
+    expect(
+      await dbError(
+        f.repos.bidAttempts.append({
+          auctionId: f.auction.id,
+          userId: f.bidder.userId,
+          kind: 'BID',
+          outcome: 'ACCEPTED',
+          receivedAt: new Date(),
+        }),
+      ),
+    ).toMatch(/bid_attempts_outcome_consistent/);
   });
 });

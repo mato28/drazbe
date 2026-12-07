@@ -8,6 +8,13 @@ import type {
 import { type BidKind, formatCents } from '@domik/shared';
 import { type Actor, type ServiceContext } from '../context';
 import { DomainError, notFound } from '../errors';
+import {
+  type BidAttempt,
+  NO_REQUEST_META,
+  recordAcceptedAttempt,
+  type RequestMeta,
+  withAttemptLog,
+} from './attempts';
 import { assertEligible } from './eligibility';
 import { bidHash, genesisHash } from './hash';
 import {
@@ -134,6 +141,13 @@ async function appendBid(
   return { ...bid, pseudonym: registration.pseudonym };
 }
 
+interface AttemptContext {
+  appUrl: string;
+  attempt: BidAttempt;
+  meta: RequestMeta;
+  receivedAt: Date;
+}
+
 async function recordBid(
   tx: Repositories,
   actor: Actor,
@@ -141,7 +155,18 @@ async function recordBid(
   before: AuctionRow,
   after: AuctionRow,
   now: Date,
+  req: AttemptContext,
 ) {
+  await recordAcceptedAttempt(
+    tx,
+    req.appUrl,
+    actor,
+    after,
+    bid,
+    req.attempt,
+    req.meta,
+    req.receivedAt,
+  );
   await tx.auditLog.append({
     actorId: actor.userId,
     entity: 'auction',
@@ -166,73 +191,86 @@ async function recordBid(
   await tx.auctionEvents.publish({ auctionId: before.id, type: 'bid' });
 }
 
-// LEGAL-REVIEW: refused bid attempts, the bidder's IP and a bid receipt are not recorded; bids rely on the login session only — see docs/legal-review.md
+// LEGAL-REVIEW: bids rely on the login session only (no per-bid re-authentication); IP/user agent retention — see docs/legal-review.md
 /** ASCENDING (or descending continued as ascending): a binding, irrevocable bid. */
 export function placeBid(
   ctx: BiddingContext,
   actor: Actor,
   auctionId: string,
   cmd: BidCommand,
+  meta: RequestMeta = NO_REQUEST_META,
 ): Promise<BidResult> {
-  return ctx.uow.transaction(async (tx) => {
-    const { auction, registration } = await lockForBid(tx, actor, auctionId);
-    const existing = await tx.bids.findByIdempotencyKey(registration.id, cmd.idempotencyKey);
-    if (existing) return replay(existing, registration, auction, 'BID', cmd.amountCents);
+  const attempt: BidAttempt = {
+    kind: 'BID',
+    amountCents: cmd.amountCents,
+    idempotencyKey: cmd.idempotencyKey,
+  };
+  return withAttemptLog(ctx, actor, auctionId, attempt, meta, (receivedAt) =>
+    ctx.uow.transaction(async (tx) => {
+      const { auction, registration } = await lockForBid(tx, actor, auctionId);
+      const existing = await tx.bids.findByIdempotencyKey(registration.id, cmd.idempotencyKey);
+      if (existing) return replay(existing, registration, auction, 'BID', cmd.amountCents);
 
-    const now = ctx.clock.now();
-    if (auction.status !== 'LIVE') {
-      throw new DomainError('CONFLICT', 'Dražba trenutno ne poteka, ponudbe ni mogoče oddati.');
-    }
-    if (!isAscendingMode(auction)) {
-      throw new DomainError(
-        'CONFLICT',
-        'Na dražbi z zniževanjem cene lahko le sprejmete trenutno ceno.',
+      const now = ctx.clock.now();
+      if (auction.status !== 'LIVE') {
+        throw new DomainError('CONFLICT', 'Dražba trenutno ne poteka, ponudbe ni mogoče oddati.');
+      }
+      if (!isAscendingMode(auction)) {
+        throw new DomainError(
+          'CONFLICT',
+          'Na dražbi z zniževanjem cene lahko le sprejmete trenutno ceno.',
+        );
+      }
+      if (auction.endsAt === null || now.getTime() >= auction.endsAt.getTime()) {
+        throw new DomainError('CONFLICT', 'Dražba se je že končala, ponudba ni bila sprejeta.');
+      }
+      // LEGAL-REVIEW: may the leader raise their own bid? — see docs/legal-review.md
+      if (auction.leadingRegistrationId === registration.id) {
+        throw new DomainError('CONFLICT', 'Vaša ponudba je že najvišja.');
+      }
+      const amountError = bidAmountError(auction, cmd.amountCents);
+      if (amountError) {
+        throw new DomainError('VALIDATION', amountError, { amountCents: amountError });
+      }
+
+      const bid = await appendBid(
+        tx,
+        auction,
+        registration,
+        'BID',
+        cmd.amountCents,
+        now,
+        cmd.idempotencyKey,
       );
-    }
-    if (auction.endsAt === null || now.getTime() >= auction.endsAt.getTime()) {
-      throw new DomainError('CONFLICT', 'Dražba se je že končala, ponudba ni bila sprejeta.');
-    }
-    // LEGAL-REVIEW: may the leader raise their own bid? — see docs/legal-review.md
-    if (auction.leadingRegistrationId === registration.id) {
-      throw new DomainError('CONFLICT', 'Vaša ponudba je že najvišja.');
-    }
-    const amountError = bidAmountError(auction, cmd.amountCents);
-    if (amountError) {
-      throw new DomainError('VALIDATION', amountError, { amountCents: amountError });
-    }
-
-    const bid = await appendBid(
-      tx,
-      auction,
-      registration,
-      'BID',
-      cmd.amountCents,
-      now,
-      cmd.idempotencyKey,
-    );
-    const endsAt = extendedEndsAt(
-      auction.endsAt,
-      now,
-      auction.extensionWindowSec,
-      auction.extensionSec,
-    );
-    const after = await tx.auctions.update(auction.id, {
-      currentPriceCents: cmd.amountCents,
-      leadingRegistrationId: registration.id,
-      endsAt,
-    });
-    if (!after) throw notFound('Dražba');
-    await recordBid(tx, actor, bid, auction, after, now);
-    return {
-      bid,
-      duplicate: false,
-      auction: {
-        status: after.status,
-        endsAt: after.endsAt,
-        extended: endsAt.getTime() !== auction.endsAt.getTime(),
-      },
-    };
-  });
+      const endsAt = extendedEndsAt(
+        auction.endsAt,
+        now,
+        auction.extensionWindowSec,
+        auction.extensionSec,
+      );
+      const after = await tx.auctions.update(auction.id, {
+        currentPriceCents: cmd.amountCents,
+        leadingRegistrationId: registration.id,
+        endsAt,
+      });
+      if (!after) throw notFound('Dražba');
+      await recordBid(tx, actor, bid, auction, after, now, {
+        appUrl: ctx.appUrl,
+        attempt,
+        meta,
+        receivedAt,
+      });
+      return {
+        bid,
+        duplicate: false,
+        auction: {
+          status: after.status,
+          endsAt: after.endsAt,
+          extended: endsAt.getTime() !== auction.endsAt.getTime(),
+        },
+      };
+    }),
+  );
 }
 
 /** DESCENDING: the first bidder to accept the current price level wins it. */
@@ -241,70 +279,83 @@ export function acceptCurrentPrice(
   actor: Actor,
   auctionId: string,
   cmd: PriceCommand,
+  meta: RequestMeta = NO_REQUEST_META,
 ): Promise<BidResult> {
-  return ctx.uow.transaction(async (tx) => {
-    const locked = await lockForBid(tx, actor, auctionId);
-    let auction = locked.auction;
-    const { registration } = locked;
-    const existing = await tx.bids.findByIdempotencyKey(registration.id, cmd.idempotencyKey);
-    if (existing) return replay(existing, registration, auction, 'ACCEPT', null);
+  const attempt: BidAttempt = {
+    kind: 'ACCEPT',
+    amountCents: cmd.expectedPriceCents,
+    idempotencyKey: cmd.idempotencyKey,
+  };
+  return withAttemptLog(ctx, actor, auctionId, attempt, meta, (receivedAt) =>
+    ctx.uow.transaction(async (tx) => {
+      const locked = await lockForBid(tx, actor, auctionId);
+      let auction = locked.auction;
+      const { registration } = locked;
+      const existing = await tx.bids.findByIdempotencyKey(registration.id, cmd.idempotencyKey);
+      if (existing) return replay(existing, registration, auction, 'ACCEPT', null);
 
-    const now = ctx.clock.now();
-    if (auction.type === 'DESCENDING' && auction.acceptedAt !== null) {
-      throw new DomainError(
-        'CONFLICT',
-        auction.switchToAscendingOnAccept
-          ? 'Ceno je že sprejel drug dražitelj. Dražba se nadaljuje z zviševanjem – oddajte višjo ponudbo.'
-          : 'Ceno je že sprejel drug dražitelj.',
+      const now = ctx.clock.now();
+      if (auction.type === 'DESCENDING' && auction.acceptedAt !== null) {
+        throw new DomainError(
+          'CONFLICT',
+          auction.switchToAscendingOnAccept
+            ? 'Ceno je že sprejel drug dražitelj. Dražba se nadaljuje z zviševanjem – oddajte višjo ponudbo.'
+            : 'Ceno je že sprejel drug dražitelj.',
+        );
+      }
+      if (auction.type !== 'DESCENDING' || auction.status !== 'LIVE') {
+        throw new DomainError('CONFLICT', 'Dražba trenutno ne poteka, cene ni mogoče sprejeti.');
+      }
+
+      // The worker executes price drops; if one is due but not executed yet, do it here first
+      // so the price always follows server time.
+      const step = descendingStepAt(auction, now);
+      if (step.expired) {
+        throw new DomainError('CONFLICT', 'Dražba se je končala, cene ni več mogoče sprejeti.');
+      }
+      if (step.step !== auction.currentStep || auction.currentPriceCents !== step.priceCents) {
+        auction = await applyDescendingStep(tx, auction, step, now);
+      }
+      if (cmd.expectedPriceCents !== step.priceCents) {
+        throw new DomainError(
+          'CONFLICT',
+          `Cena se je medtem spremenila na ${formatCents(step.priceCents)}. Preverite in potrdite znova.`,
+        );
+      }
+
+      const bid = await appendBid(
+        tx,
+        auction,
+        registration,
+        'ACCEPT',
+        step.priceCents,
+        now,
+        cmd.idempotencyKey,
       );
-    }
-    if (auction.type !== 'DESCENDING' || auction.status !== 'LIVE') {
-      throw new DomainError('CONFLICT', 'Dražba trenutno ne poteka, cene ni mogoče sprejeti.');
-    }
-
-    // The worker executes price drops; if one is due but not executed yet, do it here first
-    // so the price always follows server time.
-    const step = descendingStepAt(auction, now);
-    if (step.expired) {
-      throw new DomainError('CONFLICT', 'Dražba se je končala, cene ni več mogoče sprejeti.');
-    }
-    if (step.step !== auction.currentStep || auction.currentPriceCents !== step.priceCents) {
-      auction = await applyDescendingStep(tx, auction, step, now);
-    }
-    if (cmd.expectedPriceCents !== step.priceCents) {
-      throw new DomainError(
-        'CONFLICT',
-        `Cena se je medtem spremenila na ${formatCents(step.priceCents)}. Preverite in potrdite znova.`,
-      );
-    }
-
-    const bid = await appendBid(
-      tx,
-      auction,
-      registration,
-      'ACCEPT',
-      step.priceCents,
-      now,
-      cmd.idempotencyKey,
-    );
-    let after = await tx.auctions.update(auction.id, {
-      currentPriceCents: step.priceCents,
-      leadingRegistrationId: registration.id,
-      acceptedAt: now,
-      ...(auction.switchToAscendingOnAccept ? { endsAt: continuationEndsAt(auction, now) } : {}),
-    });
-    if (!after) throw notFound('Dražba');
-    await recordBid(tx, actor, bid, auction, after, now);
-    // Without the switch, the first acceptance ends the main phase.
-    if (!after.switchToAscendingOnAccept) {
-      after = await closeMainPhase(tx, after, now, ctx.appUrl, null);
-    }
-    return {
-      bid,
-      duplicate: false,
-      auction: { status: after.status, endsAt: after.endsAt, extended: false },
-    };
-  });
+      let after = await tx.auctions.update(auction.id, {
+        currentPriceCents: step.priceCents,
+        leadingRegistrationId: registration.id,
+        acceptedAt: now,
+        ...(auction.switchToAscendingOnAccept ? { endsAt: continuationEndsAt(auction, now) } : {}),
+      });
+      if (!after) throw notFound('Dražba');
+      await recordBid(tx, actor, bid, auction, after, now, {
+        appUrl: ctx.appUrl,
+        attempt,
+        meta,
+        receivedAt,
+      });
+      // Without the switch, the first acceptance ends the main phase.
+      if (!after.switchToAscendingOnAccept) {
+        after = await closeMainPhase(tx, after, now, ctx.appUrl, null);
+      }
+      return {
+        bid,
+        duplicate: false,
+        auction: { status: after.status, endsAt: after.endsAt, extended: false },
+      };
+    }),
+  );
 }
 
 /** PREEMPTION: a registered pre-emption holder matches (never exceeds) the highest bid. */
@@ -313,63 +364,76 @@ export function matchAsPreemptionHolder(
   actor: Actor,
   auctionId: string,
   cmd: PriceCommand,
+  meta: RequestMeta = NO_REQUEST_META,
 ): Promise<BidResult> {
-  return ctx.uow.transaction(async (tx) => {
-    const { auction, registration } = await lockForBid(tx, actor, auctionId);
-    const existing = await tx.bids.findByIdempotencyKey(registration.id, cmd.idempotencyKey);
-    if (existing) return replay(existing, registration, auction, 'PREEMPTION_MATCH', null);
+  const attempt: BidAttempt = {
+    kind: 'PREEMPTION_MATCH',
+    amountCents: cmd.expectedPriceCents,
+    idempotencyKey: cmd.idempotencyKey,
+  };
+  return withAttemptLog(ctx, actor, auctionId, attempt, meta, (receivedAt) =>
+    ctx.uow.transaction(async (tx) => {
+      const { auction, registration } = await lockForBid(tx, actor, auctionId);
+      const existing = await tx.bids.findByIdempotencyKey(registration.id, cmd.idempotencyKey);
+      if (existing) return replay(existing, registration, auction, 'PREEMPTION_MATCH', null);
 
-    const now = ctx.clock.now();
-    if (
-      auction.status !== 'PREEMPTION' ||
-      auction.preemptionEndsAt === null ||
-      now.getTime() >= auction.preemptionEndsAt.getTime()
-    ) {
-      throw new DomainError('CONFLICT', 'Faza uveljavljanja predkupne pravice ne poteka.');
-    }
-    if (!registration.isPreemptionHolder) {
-      throw new DomainError('FORBIDDEN', 'Niste predkupni upravičenec na tej dražbi.');
-    }
-    const regs = await tx.auctionRegistrations.listByAuction(auction.id);
-    const eligible = eligiblePreemptionHolders(regs, auction.leadingRegistrationId);
-    if (!eligible.some((r) => r.id === registration.id)) {
-      throw new DomainError(
-        'CONFLICT',
-        auction.leadingRegistrationId === registration.id
-          ? 'Predkupno pravico ste že uveljavili.'
-          : 'Predkupno pravico je že uveljavil upravičenec z boljšim vrstnim redom.',
-      );
-    }
-    const price = auction.currentPriceCents;
-    if (price === null) throw new Error('preemption phase without a price');
-    if (cmd.expectedPriceCents !== price) {
-      throw new DomainError(
-        'CONFLICT',
-        `Najvišja ponudba je ${formatCents(price)}. Izenačite lahko le to ceno.`,
-      );
-    }
+      const now = ctx.clock.now();
+      if (
+        auction.status !== 'PREEMPTION' ||
+        auction.preemptionEndsAt === null ||
+        now.getTime() >= auction.preemptionEndsAt.getTime()
+      ) {
+        throw new DomainError('CONFLICT', 'Faza uveljavljanja predkupne pravice ne poteka.');
+      }
+      if (!registration.isPreemptionHolder) {
+        throw new DomainError('FORBIDDEN', 'Niste predkupni upravičenec na tej dražbi.');
+      }
+      const regs = await tx.auctionRegistrations.listByAuction(auction.id);
+      const eligible = eligiblePreemptionHolders(regs, auction.leadingRegistrationId);
+      if (!eligible.some((r) => r.id === registration.id)) {
+        throw new DomainError(
+          'CONFLICT',
+          auction.leadingRegistrationId === registration.id
+            ? 'Predkupno pravico ste že uveljavili.'
+            : 'Predkupno pravico je že uveljavil upravičenec z boljšim vrstnim redom.',
+        );
+      }
+      const price = auction.currentPriceCents;
+      if (price === null) throw new Error('preemption phase without a price');
+      if (cmd.expectedPriceCents !== price) {
+        throw new DomainError(
+          'CONFLICT',
+          `Najvišja ponudba je ${formatCents(price)}. Izenačite lahko le to ceno.`,
+        );
+      }
 
-    const bid = await appendBid(
-      tx,
-      auction,
-      registration,
-      'PREEMPTION_MATCH',
-      price,
-      now,
-      cmd.idempotencyKey,
-    );
-    let after = await tx.auctions.update(auction.id, { leadingRegistrationId: registration.id });
-    if (!after) throw notFound('Dražba');
-    await recordBid(tx, actor, bid, auction, after, now);
-    // LEGAL-REVIEW: pre-emption phase mechanics — see docs/legal-review.md
-    // Nobody ranked better can still match: the phase is decided.
-    if (eligiblePreemptionHolders(regs, registration.id).length === 0) {
-      after = await closePreemption(tx, after, now, ctx.appUrl, null);
-    }
-    return {
-      bid,
-      duplicate: false,
-      auction: { status: after.status, endsAt: after.endsAt, extended: false },
-    };
-  });
+      const bid = await appendBid(
+        tx,
+        auction,
+        registration,
+        'PREEMPTION_MATCH',
+        price,
+        now,
+        cmd.idempotencyKey,
+      );
+      let after = await tx.auctions.update(auction.id, { leadingRegistrationId: registration.id });
+      if (!after) throw notFound('Dražba');
+      await recordBid(tx, actor, bid, auction, after, now, {
+        appUrl: ctx.appUrl,
+        attempt,
+        meta,
+        receivedAt,
+      });
+      // LEGAL-REVIEW: pre-emption phase mechanics — see docs/legal-review.md
+      // Nobody ranked better can still match: the phase is decided.
+      if (eligiblePreemptionHolders(regs, registration.id).length === 0) {
+        after = await closePreemption(tx, after, now, ctx.appUrl, null);
+      }
+      return {
+        bid,
+        duplicate: false,
+        auction: { status: after.status, endsAt: after.endsAt, extended: false },
+      };
+    }),
+  );
 }

@@ -1,4 +1,9 @@
-import type { AuditLogRow, BidWithPseudonym, DocumentRow } from '@domik/db';
+import type {
+  AuditLogRow,
+  BidAttemptWithPseudonym,
+  BidWithPseudonym,
+  DocumentRow,
+} from '@domik/db';
 import {
   AUCTION_STATUS_LABEL,
   AUCTION_TYPE_LABEL,
@@ -13,21 +18,11 @@ import { type BidTimestampCheck } from '../timestamping/service';
 import { genesisHash } from '../bidding/hash';
 import { type ServiceContext } from '../context';
 import { storeGeneratedDocument } from '../documents/service';
+import { formatTimestamp } from '../time-format';
+
+export { formatTimestamp };
 import { auctionRulesSummary } from '../public/rules';
 import { type DocumentContent, type DocumentSection } from '../registrations/statement';
-
-const stamp = new Intl.DateTimeFormat('sl-SI', {
-  timeZone: 'Europe/Ljubljana',
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  fractionalSecondDigits: 3,
-});
-/** Server time with milliseconds, Europe/Ljubljana. */
-export const formatTimestamp = (d: Date): string => stamp.format(d);
 
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 const field = (obj: unknown, key: string): unknown =>
@@ -57,6 +52,8 @@ export interface AuctionReportData {
   trusteeName: string;
   participants: ReportParticipant[];
   bids: BidWithPseudonym[];
+  /** Refused bid submissions (accepted ones are the bids). */
+  refusedAttempts: BidAttemptWithPseudonym[];
   history: AuditLogRow[];
   verification: AuctionVerification;
   generatedAt: Date;
@@ -278,6 +275,35 @@ export function buildAuctionReport(d: AuctionReportData, withIdentities: boolean
             },
           }),
     },
+    ...(d.refusedAttempts.length === 0
+      ? []
+      : [
+          {
+            heading: `Zavrnjeni poskusi oddaje ponudb (${String(d.refusedAttempts.length)})`,
+            paragraphs: [
+              'Ponudbe, ki jih platforma ni sprejela (npr. prepozno, prenizko, preveč zahtev), z razlogom, kot je bil prikazan dražitelju. Naslov IP in naprava sta shranjena in na voljo na zahtevo.',
+            ],
+            table: {
+              compact: true,
+              columns: [
+                { label: 'Čas prejema', width: 2 },
+                { label: 'Dražitelj', width: withIdentities ? 3 : 1.4 },
+                { label: 'Vrsta', width: 1.3 },
+                { label: 'Znesek', width: 1.5, align: 'right' as const },
+                { label: 'Razlog', width: 3 },
+              ],
+              rows: d.refusedAttempts.map((t) => [
+                formatTimestamp(t.receivedAt),
+                t.pseudonym && t.registrationId
+                  ? who(byReg.get(t.registrationId), t.pseudonym)
+                  : 'neprijavljen uporabnik',
+                BID_KIND_LABEL[t.kind],
+                t.amountCents !== null ? formatCents(t.amountCents) : '—',
+                t.reason ?? t.reasonCode ?? '',
+              ]),
+            },
+          },
+        ]),
     {
       heading: 'Zgoščene vrednosti (SHA-256)',
       paragraphs: [
@@ -341,11 +367,12 @@ async function loadReportData(
   if (!row) return null;
   const { lot: lotWithCase, ...auction } = row;
   const trustee = await repos.trustees.findById(lotWithCase.case.trusteeId);
-  const [registrations, bids, history, verification] = await Promise.all([
+  const [registrations, bids, history, verification, attempts] = await Promise.all([
     repos.auctionRegistrations.listByAuctionWithBidder(auctionId),
     repos.bids.listByAuctionWithPseudonym(auctionId),
     repos.auditLog.listForEntity('auction', auctionId),
     verifyAuction(ctx, auctionId),
+    repos.bidAttempts.listByAuction(auctionId),
   ]);
   if (!verification) return null;
   return {
@@ -368,6 +395,7 @@ async function loadReportData(
         preemptionRank: r.preemptionRank,
       })),
     bids,
+    refusedAttempts: attempts.filter((t) => t.outcome === 'REFUSED'),
     history,
     verification,
     generatedAt: ctx.clock.now(),

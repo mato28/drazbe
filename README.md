@@ -290,6 +290,11 @@ pnpm sign-test-pdf pogodba-kupec.pdf pogodba-podpisana.pdf "Upravitelj"  # count
   -CAfile tsa-roots.pem`. Code: `packages/core/src/timestamping/`.
 - Production must use a **qualified** TSA (EU Trusted List); DigiCert/FreeTSA are for
   development and staging only (see `docs/legal-review.md` #27).
+- `bid_attempts` (append-only) records every bid submission that reaches the server, accepted
+  or refused (reason code + the message shown, server receive time, IP, user agent). Accepted
+  rows are written in the bid's transaction together with a `bid.receipt` e-mail (amount, server
+  time, seq, hash); refusals are written after the rollback (`withAttemptLog`), rate-limited
+  bids by the web layer. The zapisnik lists refused attempts (without IP).
 - DB tests (`pnpm --filter @domik/db test`) start a throwaway Postgres 16 with testcontainers
   (needs Docker), or use `TEST_DATABASE_URL` pointing at an empty database.
 
