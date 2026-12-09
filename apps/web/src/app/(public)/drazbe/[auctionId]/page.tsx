@@ -98,9 +98,9 @@ function jsonLd(a: PublicAuctionDetail): string {
   return JSON.stringify(data).replace(/</g, '\\u003c');
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
   return (
-    <section>
+    <section id={id} className="scroll-mt-24">
       <h2 className="mb-3 text-[22px] font-bold tracking-[-0.4px]">{title}</h2>
       {children}
     </section>
@@ -281,7 +281,7 @@ export default async function AuctionDetailPage({ params }: Props) {
               </Section>
             )}
 
-            <Section title="Pravila dražbe">
+            <Section title="Pravila dražbe" id="pravila">
               <ul className="grid gap-2.5 rounded-2xl border border-border bg-card px-5 py-4 text-[15px] leading-relaxed text-body">
                 {a.rules.map((rule) => (
                   <li key={rule} className="flex gap-2.5">

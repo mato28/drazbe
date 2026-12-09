@@ -24,7 +24,7 @@ export function Steps({ steps, current }: { steps: readonly string[]; current: n
                 className={cn(
                   'flex size-[26px] items-center justify-center rounded-full text-[13px]',
                   active && 'bg-brand font-bold text-white',
-                  done && 'bg-success-bg text-success',
+                  done && 'bg-ink text-white',
                   !active && !done && 'border-[1.5px] border-input text-subtle',
                 )}
               >
