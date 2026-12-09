@@ -9,6 +9,7 @@ const NAV: Record<'ADMIN' | 'TRUSTEE', AreaNavItem[]> = {
   ADMIN: [{ href: '/admin', label: 'Administracija', icon: 'building' }],
   TRUSTEE: [
     { href: '/upravitelj', label: 'Stečajni dolžniki', icon: 'building', exact: true },
+    { href: '/upravitelj/drazbe', label: 'Vse dražbe', icon: 'list' },
     { href: '/upravitelj/placila', label: 'Uvoz izpiska', icon: 'file' },
   ],
 };

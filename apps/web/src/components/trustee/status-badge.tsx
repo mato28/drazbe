@@ -1,20 +1,17 @@
 import { AUCTION_STATUS_LABEL, type AuctionStatus } from '@domik/shared';
-import { Badge } from '@/components/ui/badge';
+import { Pill, type PillTone } from '@/components/ui/pill';
 
-const VARIANT: Record<
-  AuctionStatus,
-  'secondary' | 'success' | 'warning' | 'destructive' | 'default' | 'outline'
-> = {
-  DRAFT: 'secondary',
-  PUBLISHED: 'success',
-  REGISTRATION_CLOSED: 'warning',
-  LIVE: 'default',
+const TONE: Record<AuctionStatus, PillTone> = {
+  DRAFT: 'neutral',
+  PUBLISHED: 'neutral',
+  REGISTRATION_CLOSED: 'neutral',
+  LIVE: 'brand',
   PREEMPTION: 'warning',
-  ENDED: 'outline',
-  UNSUCCESSFUL: 'outline',
-  CANCELLED: 'destructive',
+  ENDED: 'success',
+  UNSUCCESSFUL: 'neutral',
+  CANCELLED: 'danger',
 };
 
 export function AuctionStatusBadge({ status }: { status: AuctionStatus }) {
-  return <Badge variant={VARIANT[status]}>{AUCTION_STATUS_LABEL[status]}</Badge>;
+  return <Pill tone={TONE[status]}>{AUCTION_STATUS_LABEL[status]}</Pill>;
 }

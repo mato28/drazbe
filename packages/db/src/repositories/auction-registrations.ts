@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, max } from 'drizzle-orm';
+import { and, asc, count, desc, eq, max, sql } from 'drizzle-orm';
 import { one } from './_util';
 import { type Executor } from '../client';
 import {
@@ -127,6 +127,30 @@ export function auctionRegistrationsRepository(db: Executor) {
           ),
         )
         .orderBy(asc(auctionRegistrations.createdAt));
+    },
+
+    /** Per auction of the trustee: registrations (not rejected) and those with an unpaid deposit. */
+    async countsByTrustee(trusteeId: string) {
+      return db
+        .select({
+          auctionId: auctionRegistrations.auctionId,
+          bidders: count(),
+          awaitingDeposit:
+            sql<number>`count(*) filter (where ${auctionRegistrations.depositStatus} = 'PENDING')`.mapWith(
+              Number,
+            ),
+        })
+        .from(auctionRegistrations)
+        .innerJoin(auctions, eq(auctionRegistrations.auctionId, auctions.id))
+        .innerJoin(lots, eq(auctions.lotId, lots.id))
+        .innerJoin(insolvencyCases, eq(lots.caseId, insolvencyCases.id))
+        .where(
+          and(
+            eq(insolvencyCases.trusteeId, trusteeId),
+            sql`${auctionRegistrations.status} <> 'REJECTED'`,
+          ),
+        )
+        .groupBy(auctionRegistrations.auctionId);
     },
 
     /** Has this bidder registered in any auction of the trustee? (PII access check.) */

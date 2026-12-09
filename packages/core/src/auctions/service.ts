@@ -68,6 +68,12 @@ export interface AuctionDetails {
   history: AuditLogRow[];
 }
 
+export {
+  isActiveAuction,
+  listAuctionOverview,
+  type TrusteeAuctionOverview,
+} from '../trustee/overview';
+
 export async function listAuctions(ctx: ServiceContext, actor: Actor) {
   const trustee = await requireTrustee(ctx.uow.repos, actor);
   return ctx.uow.repos.auctions.listByTrustee(trustee.id);
