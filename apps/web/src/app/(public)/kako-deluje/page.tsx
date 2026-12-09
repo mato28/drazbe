@@ -19,12 +19,9 @@ export default function HowItWorksPage() {
       <h2>Za dražitelje</h2>
       <ol>
         <li>
-          <strong>Izberite dražbo.</strong> Na strani{' '}
-          <Link href="/drazbe" className="underline underline-offset-2">
-            Dražbe
-          </Link>{' '}
-          so objavljene vse aktualne dražbe z opisom nepremičnine, dokumentacijo, izklicno ceno,
-          višino varščine in roki.
+          <strong>Izberite dražbo.</strong> Na strani <Link href="/drazbe">Dražbe</Link> so
+          objavljene vse aktualne dražbe z opisom nepremičnine, dokumentacijo, izklicno ceno, višino
+          varščine in roki.
         </li>
         <li>
           <strong>Ustvarite račun.</strong> Registrirate se z e-poštnim naslovom in ga potrdite s
@@ -71,7 +68,7 @@ export default function HowItWorksPage() {
         o dražbi. Za dostop se obrnite na skrbnika platforme.
       </p>
 
-      <div className="mt-4 flex flex-wrap gap-3">
+      <div className="mt-6 flex flex-wrap gap-3">
         <Button asChild>
           <Link href="/drazbe">Oglejte si dražbe</Link>
         </Button>

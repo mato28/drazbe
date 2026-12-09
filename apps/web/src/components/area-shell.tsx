@@ -29,7 +29,9 @@ export function AreaShell({ user, children }: { user: SessionUser; children: Rea
         <div className="flex items-center justify-between gap-3 px-2 lg:block">
           <div>
             <Logo className="text-[22px]" />
-            <div className="mt-1 text-xs text-subtle">Portal upravitelja</div>
+            {user.role === 'TRUSTEE' && (
+              <div className="mt-1 text-xs text-subtle">Portal upravitelja</div>
+            )}
           </div>
           <div className="lg:hidden">
             <SignOutButton />
