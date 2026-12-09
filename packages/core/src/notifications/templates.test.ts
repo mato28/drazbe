@@ -8,11 +8,24 @@ describe('renderEmail auth.otp', () => {
       type: 'email-verification',
       expiresInMinutes: 5,
     });
-    expect(email.subject).toBe('Potrditev e-poštnega naslova – Domik');
+    expect(email.subject).toBe('Potrditev e-poštnega naslova – Slobid');
     expect(email.text).toContain('123456');
     expect(email.text).toContain('Koda velja 5 min.');
     expect(email.html).toContain('lang="sl"');
     expect(email.html).toContain('123456');
+  });
+
+  it('escapes payload text in the HTML layout', () => {
+    const email = renderEmail('deposit.refunded', {
+      lotTitle: 'Hiša <b>»A&B«</b>',
+      amount: '1.000,00 €',
+      url: 'https://example.test/drazbe/1?a=1&b=2',
+    });
+    expect(email.html).not.toContain('<b>');
+    expect(email.html).toContain('Hiša &lt;b&gt;»A&amp;B«&lt;/b&gt;');
+    expect(email.html).toContain('href="https://example.test/drazbe/1?a=1&amp;b=2"');
+    expect(email.html).toContain('Znesek');
+    expect(email.subject).toBe('Varščina je vrnjena – Slobid');
   });
 
   it('does not put the code in the subject', () => {

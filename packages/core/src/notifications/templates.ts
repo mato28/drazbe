@@ -126,44 +126,100 @@ const HTML_ESCAPES: Record<string, string> = {
 };
 const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c] ?? c);
 
+const BRAND = 'Slobid';
+const C = {
+  ink: '#0B1020',
+  ink2: '#3B4256',
+  subtle: '#6B7385',
+  page: '#F6F7F9',
+  divider: '#ECEEF2',
+  border: '#E4E7EC',
+  brand: '#5B67FF',
+};
+const FONT = "'Host Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif";
+
+/** First letter upper-case: body paragraphs follow "Pozdravljeni," in the text version only. */
+const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+interface Layout {
+  title: string;
+  paragraphs: string[];
+  /** Key figures in a grey box (label, value), as in the design's emails. */
+  facts?: [string, string][];
+  /** Large monospaced code (OTP). */
+  code?: string;
+  link?: { label: string; url: string } | undefined;
+  /** Small grey note under the button. */
+  note?: string;
+}
+
+/** Email HTML in the Slobid design: grey page, white card, wordmark, title, figures, button. */
+function layoutHtml(l: Layout): string {
+  const facts = l.facts?.length
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.page};border-radius:12px;margin:20px 0 0;border-collapse:separate">
+${l.facts
+  .map(
+    ([label, value], i) =>
+      `<tr><td style="padding:12px 16px;font-size:15px;color:${C.subtle};${i > 0 ? `border-top:1px solid ${C.divider};` : ''}">${escapeHtml(label)}</td><td align="right" style="padding:12px 16px;font-size:15px;font-weight:600;color:${C.ink};${i > 0 ? `border-top:1px solid ${C.divider};` : ''}">${escapeHtml(value)}</td></tr>`,
+  )
+  .join('\n')}
+</table>`
+    : '';
+  const code = l.code
+    ? `<p style="margin:20px 0 0;padding:16px;background:${C.page};border-radius:12px;font-size:30px;font-weight:700;letter-spacing:8px;text-align:center;font-family:ui-monospace,Menlo,monospace;color:${C.ink}">${escapeHtml(l.code)}</p>`
+    : '';
+  const button = l.link
+    ? `<p style="margin:24px 0 0"><a href="${escapeHtml(l.link.url)}" style="display:inline-block;background:${C.brand};color:#FFFFFF;text-decoration:none;font-weight:600;font-size:15px;padding:13px 22px;border-radius:10px">${escapeHtml(l.link.label)}</a></p>`
+    : '';
+  const note = l.note
+    ? `<p style="margin:20px 0 0;font-size:13px;line-height:1.5;color:${C.subtle}">${escapeHtml(l.note)}</p>`
+    : '';
+  return `<!doctype html><html lang="sl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(l.title)}</title></head>
+<body style="margin:0;padding:0;background:${C.page}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.page}"><tr><td align="center" style="padding:28px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#FFFFFF;border:1px solid ${C.border};border-radius:16px">
+<tr><td style="padding:32px;font-family:${FONT};color:${C.ink}">
+<div style="font-size:22px;font-weight:800;letter-spacing:-0.7px;color:${C.ink}">Slo<span style="color:${C.brand}">bid</span><span style="color:${C.ink}">.</span></div>
+<h1 style="margin:28px 0 0;font-size:26px;line-height:1.2;font-weight:700;letter-spacing:-0.6px;color:${C.ink}">${escapeHtml(l.title)}</h1>
+${l.paragraphs.map((p, i) => `<p style="margin:${i === 0 ? '12px' : '10px'} 0 0;font-size:16px;line-height:1.6;color:${C.ink2}">${escapeHtml(i === 0 ? capitalize(p) : p)}</p>`).join('\n')}
+${code}${facts}${button}${note}
+</td></tr></table>
+</td></tr></table>
+</body></html>`;
+}
+
 function renderOtp(p: TemplatePayload<'auth.otp'>): RenderedEmail {
   const purpose = OTP_PURPOSE[p.type];
   const footer =
     'Če te zahteve niste podali vi, to sporočilo prezrite. Kode nikoli ne posredujte drugim osebam.';
   const validity = `Koda velja ${p.expiresInMinutes} min.`;
   return {
-    subject: `${purpose.subject} – Domik`,
-    text: `Pozdravljeni,\n\n${purpose.intro}\n\n${p.otp}\n\n${validity}\n\n${footer}\n\nDomik`,
-    html: `<!doctype html><html lang="sl"><body style="font-family:system-ui,sans-serif;color:#111;line-height:1.5">
-<p>Pozdravljeni,</p>
-<p>${escapeHtml(purpose.intro)}</p>
-<p style="font-size:28px;font-weight:600;letter-spacing:6px;font-family:ui-monospace,monospace">${escapeHtml(p.otp)}</p>
-<p>${escapeHtml(validity)}</p>
-<p style="color:#666;font-size:13px">${escapeHtml(footer)}</p>
-<p>Domik</p>
-</body></html>`,
+    subject: `${purpose.subject} – ${BRAND}`,
+    text: `Pozdravljeni,\n\n${purpose.intro}\n\n${p.otp}\n\n${validity}\n\n${footer}\n\n${BRAND}`,
+    html: layoutHtml({
+      title: purpose.subject,
+      paragraphs: [purpose.intro],
+      code: p.otp,
+      note: `${validity} ${footer}`,
+    }),
   };
 }
 
-/** Simple transactional email: greeting, paragraphs, optional link. */
+/** Transactional email: greeting + paragraphs in text; title, figures and button in HTML. */
 function message(
   subject: string,
   paragraphs: string[],
   link?: { label: string; url: string },
+  facts?: [string, string][],
 ): RenderedEmail {
   const text = [
     'Pozdravljeni,',
     ...paragraphs,
     ...(link ? [`${link.label}: ${link.url}`] : []),
-    'Domik',
+    BRAND,
   ].join('\n\n');
-  const html = `<!doctype html><html lang="sl"><body style="font-family:system-ui,sans-serif;color:#111;line-height:1.5">
-<p>Pozdravljeni,</p>
-${paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('\n')}
-${link ? `<p><a href="${escapeHtml(link.url)}">${escapeHtml(link.label)}</a></p>` : ''}
-<p>Domik</p>
-</body></html>`;
-  return { subject: `${subject} – Domik`, text, html };
+  const html = layoutHtml({ title: subject, paragraphs, link, ...(facts ? { facts } : {}) });
+  return { subject: `${subject} – ${BRAND}`, text, html };
 }
 
 const renderers: Record<TemplateName, (payload: unknown) => RenderedEmail> = {
@@ -178,6 +234,11 @@ const renderers: Record<TemplateName, (payload: unknown) => RenderedEmail> = {
         'Upravitelj bo prijavo potrdil, ko bodo preverjeni vaša identiteta, izjava in plačilo varščine.',
       ],
       { label: 'Odpri prijavo', url: p.url },
+      [
+        ['Varščina', p.depositAmount],
+        ['Sklic', p.paymentReference],
+        ['Rok', p.registrationDeadline],
+      ],
     );
   },
   'registration.approved': (payload) => {
@@ -189,6 +250,7 @@ const renderers: Record<TemplateName, (payload: unknown) => RenderedEmail> = {
         `Dražba se začne ${p.startsAt}. Dražili boste pod oznako ${p.pseudonym}.`,
       ],
       { label: 'Odpri prijavo', url: p.url },
+      [['Začetek', p.startsAt]],
     );
   },
   'registration.rejected': (payload) => {
@@ -205,6 +267,7 @@ const renderers: Record<TemplateName, (payload: unknown) => RenderedEmail> = {
       'Plačilo varščine je potrjeno',
       [`upravitelj je potrdil prejem varščine ${p.depositAmount} za dražbo »${p.lotTitle}«.`],
       { label: 'Odpri prijavo', url: p.url },
+      [['Varščina', p.depositAmount]],
     );
   },
   'bid.receipt': (payload) => {
@@ -230,6 +293,10 @@ const renderers: Record<TemplateName, (payload: unknown) => RenderedEmail> = {
         'Če pogodbe ne podpišete ali kupnine ne plačate v roku, varščina zapade v korist stečajne mase.',
       ],
       { label: 'Odpri dražbo', url: p.url },
+      [
+        ['Ponudba', p.price],
+        ['Rok za podpis pogodbe', p.contractDeadline],
+      ],
     );
   },
   'auction.lost': (payload) => {
@@ -318,6 +385,7 @@ const renderers: Record<TemplateName, (payload: unknown) => RenderedEmail> = {
       'Varščina je vrnjena',
       [`upravitelj je izvedel vračilo varščine ${p.amount} za dražbo »${p.lotTitle}«.`],
       { label: 'Odpri dražbo', url: p.url },
+      [['Znesek', p.amount]],
     );
   },
 };
