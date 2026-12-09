@@ -13,6 +13,7 @@ export interface TrusteeAuctionOverview {
   id: string;
   number: number;
   status: AuctionStatus;
+  lotId: string;
   lotTitle: string;
   caseId: string;
   caseNumber: string;
@@ -45,6 +46,7 @@ export async function listAuctionOverview(
       id: a.id,
       number: a.number,
       status: a.status,
+      lotId: a.lotId,
       lotTitle: a.lotTitle,
       caseId: a.caseId,
       caseNumber: a.caseNumber,
