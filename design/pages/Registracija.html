@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<title>Odprite račun</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#F6F7F9}
+a{color:#3E4BE0}a:hover{color:#2B36B8}
+.num{font-variant-numeric:tabular-nums}
+.disp{font-family:'Host Grotesk',sans-serif}
+</style>
+</helmet>
+<div style="font-family: 'Host Grotesk', system-ui, sans-serif; color: #0B1020; background: #F6F7F9; min-height: 100vh">
+  <header style="background: #FFFFFF; border-bottom: 1px solid #ECEEF2">
+    <div style="max-width: 1280px; margin: 0 auto; padding: 16px clamp(16px, 4vw, 40px); display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+      <a href="Landing.html" class="disp" aria-label="Slobid" style="font-size: 24px; font-weight: 800; letter-spacing: -0.8px; display: flex; align-items: baseline; color: #0B1020; text-decoration: none">Slo<span style="color: #5B67FF">bid</span><span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #0B1020; margin-left: 2px"></span></a>
+      <nav style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 15px; font-weight: 500">
+        <a href="Seznam.html" style="color: #0B1020; text-decoration: none; padding: 10px 12px; font-weight: 600">Dražbe</a>
+        <a href="Landing.html" style="color: #3B4256; text-decoration: none; padding: 10px 12px">Kako deluje</a>
+        <a href="Prijava.html" style="color: #3B4256; text-decoration: none; padding: 10px 12px">Prijava</a>
+        <a href="Registracija.html" style="background: #0B1020; color: #FFFFFF; text-decoration: none; padding: 11px 18px; border-radius: 10px; font-weight: 600">Odpri račun</a>
+      </nav>
+    </div>
+  </header>
+
+  <main style="max-width: 520px; margin: 0 auto; padding: 48px clamp(16px, 4vw, 24px) 96px; display: flex; flex-direction: column; gap: 24px">
+    <div><h1 class="disp" style="font-size: clamp(30px, 4vw, 38px); font-weight: 700; letter-spacing: -1.1px; margin: 0">Odprite račun</h1></div>
+    <div style="display: flex; align-items: center; gap: 10px"><div style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: #0B1020"><span style="width: 26px; height: 26px; border-radius: 50%; background: #5B67FF; color: #FFFFFF; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center">1</span>Račun</div><span style="flex: 1; height: 1px; background: #E4E7EC"></span><div style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: #6B7385"><span style="width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid #D4D8E0; box-sizing: border-box; color: #6B7385; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center">2</span>Identiteta</div></div>
+    <section style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 16px"><div><div style="font-size: 13px; font-weight: 600; color: #3B4256; margin-bottom: 6px">Kupujem kot</div><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; background: #ECEEF2; border-radius: 12px; padding: 4px"><button style="border: none; background: #FFFFFF; box-shadow: 0 1px 2px #0B10201A; border-radius: 9px; padding: 10px 0; font-size: 15px; font-weight: 600; font-family: inherit; color: #0B1020">Fizična oseba</button><button style="border: none; background: transparent; box-shadow: none; border-radius: 9px; padding: 10px 0; font-size: 15px; font-weight: 500; font-family: inherit; color: #3B4256">Podjetje</button></div></div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px"><div><label for="ri" style="display: block; font-size: 13px; font-weight: 600; color: #3B4256">Ime</label><input id="ri" type="text" placeholder="" style="display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 13px 14px; font-size: 16px; font-family: inherit; border: 1px solid #D4D8E0; border-radius: 12px; background: #FFFFFF"></div><div><label for="rp" style="display: block; font-size: 13px; font-weight: 600; color: #3B4256">Priimek</label><input id="rp" type="text" placeholder="" style="display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 13px 14px; font-size: 16px; font-family: inherit; border: 1px solid #D4D8E0; border-radius: 12px; background: #FFFFFF"></div></div>
+      <div><label for="re" style="display: block; font-size: 13px; font-weight: 600; color: #3B4256">E-pošta</label><input id="re" type="email" placeholder="ime@primer.si" style="display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 13px 14px; font-size: 16px; font-family: inherit; border: 1px solid #D4D8E0; border-radius: 12px; background: #FFFFFF"></div>
+      <div><label for="rt" style="display: block; font-size: 13px; font-weight: 600; color: #3B4256">Mobilni telefon</label><input id="rt" type="tel" placeholder="+386 …" style="display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 13px 14px; font-size: 16px; font-family: inherit; border: 1px solid #D4D8E0; border-radius: 12px; background: #FFFFFF"></div>
+      <div><label for="rg" style="display: block; font-size: 13px; font-weight: 600; color: #3B4256">Geslo</label><input id="rg" type="password" placeholder="Najmanj 8 znakov" style="display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 13px 14px; font-size: 16px; font-family: inherit; border: 1px solid #D4D8E0; border-radius: 12px; background: #FFFFFF"></div>
+      <label style="display: flex; gap: 12px; font-size: 15px; line-height: 1.45"><input type="checkbox" style="position: absolute; opacity: 0"><span style="width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; border: 1.5px solid #C9CED8; box-sizing: border-box"></span><span>Strinjam se s <a href="#">splošnimi pogoji</a> in <a href="#">politiko zasebnosti</a>.</span></label></section>
+    <a href="Registracija2.html" style="display: block; text-align: center; background: #5B67FF; color: #FFFFFF; text-decoration: none; border-radius: 12px; padding: 16px; font-size: 16px; font-weight: 600">Nadaljuj</a>
+    <div style="text-align: center; font-size: 15px; color: #6B7385">Že imate račun? <a href="Prijava.html" style="font-weight: 600">Prijava</a></div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

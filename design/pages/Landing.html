@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<title>Domača stran – dražbe</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#F6F7F9}
+a{color:#3E4BE0}a:hover{color:#2B36B8}
+.num{font-variant-numeric:tabular-nums}
+.disp{font-family:'Host Grotesk',sans-serif}
+.row::-webkit-scrollbar{display:none}
+summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
+</style>
+</helmet>
+<div style="font-family: 'Host Grotesk', system-ui, sans-serif; color: #0B1020; background: #F6F7F9; min-height: 100vh">
+
+  <section style="background: #FFFFFF; color: #0B1020; position: relative; border-bottom: 1px solid #ECEEF2; overflow: hidden">
+    <header style="position: relative; max-width: 1280px; margin: 0 auto; padding: 20px clamp(16px, 4vw, 40px); display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+      <a href="Landing.html" class="disp" aria-label="Slobid" style="font-size: 24px; font-weight: 800; letter-spacing: -0.8px; display: flex; align-items: baseline; color: #0B1020; text-decoration: none">Slo<span style="color: #5B67FF">bid</span><span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #0B1020; margin-left: 2px"></span></a>
+      <nav style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 15px; font-weight: 500">
+        <a href="Seznam.html" style="color: #3B4256; text-decoration: none; padding: 10px 12px">Dražbe</a>
+        <a href="#kako" style="color: #3B4256; text-decoration: none; padding: 10px 12px">Kako deluje</a>
+        <a href="#upravitelji" style="color: #3B4256; text-decoration: none; padding: 10px 12px">Za upravitelje</a>
+        <a href="Prijava.html" style="color: #0B1020; text-decoration: none; padding: 10px 12px">Prijava</a>
+        <a href="Registracija.html" style="background: #0B1020; color: #FFFFFF; text-decoration: none; padding: 11px 18px; border-radius: 10px; font-weight: 600">Odpri račun</a>
+      </nav>
+    </header>
+
+    <div style="position: relative; max-width: 1280px; margin: 0 auto; padding: clamp(40px, 7vw, 96px) clamp(16px, 4vw, 40px) clamp(56px, 8vw, 112px); display: flex; flex-wrap: wrap; gap: 56px; align-items: center">
+      <div style="flex: 999 1 520px; min-width: 0">
+        <h1 class="disp" style="font-size: clamp(44px, 6.6vw, 80px); line-height: 1.0; letter-spacing: -2.8px; font-weight: 700; margin: 0">Premoženje iz stečajev.<br><span style="color: #8A93A8">Kupljeno v nekaj klikih.</span></h1>
+        <p style="font-size: clamp(17px, 1.8vw, 19px); line-height: 1.55; color: #5B6376; margin: 24px 0 0; max-width: 520px">Nepremičnine, vozila in oprema iz stečajnih postopkov, potrjeno s strani sodišča.</p>
+        <div style="margin-top: 36px; display: flex; flex-wrap: wrap; gap: 12px">
+          <a href="Seznam.html" style="background: #5B67FF; color: #FFFFFF; text-decoration: none; padding: 16px 26px; border-radius: 12px; font-size: 16px; font-weight: 600">Razišči dražbe</a>
+          <a href="#kako" style="border: 1px solid #D4D8E0; color: #0B1020; background: #FFFFFF; text-decoration: none; padding: 16px 24px; border-radius: 12px; font-size: 16px; font-weight: 500">Kako deluje</a>
+        </div>
+      </div>
+
+      <div style="flex: 1 1 380px; max-width: 560px; position: relative">
+        <img src="../assets/hero.jpg" alt="Hiša, avtomobil in kladivo za dražbo" style="display: block; width: 100%; height: auto; mix-blend-mode: multiply">
+      </div>
+    </div>
+  </section>
+
+  <main style="max-width: 1280px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 40px)">
+    <sc-for list="{{cats}}" as="cat" hint-placeholder-count="3">
+      <section style="margin-top: clamp(56px, 7vw, 88px)">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 20px">
+          <div><h2 class="disp" style="font-size: clamp(24px, 3vw, 32px); font-weight: 700; letter-spacing: -0.8px; margin: 0">{{cat.name}}</h2></div>
+          <a href="Seznam.html" style="font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 10px; padding: 10px 14px; color: #0B1020">Poglej vse →</a>
+        </div>
+        <div class="row num" style="display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 2px">
+          <sc-for list="{{cat.items}}" as="it" hint-placeholder-count="4">
+            <a href="Drazba.html" style="flex: 0 0 calc((100% - 48px) / 4); min-width: 264px; scroll-snap-align: start; text-decoration: none; color: inherit; background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 18px; padding: 8px; display: flex; flex-direction: column">
+              <div style="position: relative; width: 100%; aspect-ratio: 4 / 3; background: {{it.tint}}; border-radius: 12px">
+                <span style="position: absolute; left: 10px; top: 10px; background: #FFFFFF; border-radius: 8px; padding: 5px 9px; font-size: 12px; font-weight: 600; color: {{it.timeColor}}; display: flex; align-items: center; gap: 6px"><span style="width: 6px; height: 6px; border-radius: 50%; background: {{it.timeColor}}"></span>{{it.time}}</span>
+              </div>
+              <div style="padding: 12px 8px 8px">
+                <div style="font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{it.title}}</div>
+                <div style="font-size: 13px; color: #6B7385; margin-top: 2px">{{it.place}}</div>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px">
+                  <span class="disp" style="font-size: 20px; font-weight: 700; letter-spacing: -0.4px">{{it.price}}</span>
+                </div>
+              </div>
+            </a>
+          </sc-for>
+        </div>
+      </section>
+    </sc-for>
+
+    <section id="kako" style="margin-top: clamp(80px, 10vw, 128px)">
+      <div style="font-size: 14px; font-weight: 600; color: #3E4BE0">Kako deluje</div>
+      <h2 class="disp" style="font-size: clamp(32px, 4.6vw, 52px); font-weight: 700; letter-spacing: -1.6px; margin: 10px 0 0; max-width: 680px">Od registracije do ključev v štirih korakih.</h2>
+      <div style="margin-top: 40px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px">
+        <div style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 20px; padding: 24px"><span class="disp" style="display: inline-flex; width: 36px; height: 36px; border-radius: 10px; background: #EEF0FF; color: #3E4BE0; font-weight: 700; align-items: center; justify-content: center">1</span><h3 class="disp" style="font-size: 19px; font-weight: 700; margin: 28px 0 8px">Odprite račun</h3><p style="font-size: 15px; line-height: 1.55; color: #5B6376; margin: 0">Potrdite identiteto enkrat, nato dražite na vseh dražbah.</p></div>
+        <div style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 20px; padding: 24px"><span class="disp" style="display: inline-flex; width: 36px; height: 36px; border-radius: 10px; background: #EEF0FF; color: #3E4BE0; font-weight: 700; align-items: center; justify-content: center">2</span><h3 class="disp" style="font-size: 19px; font-weight: 700; margin: 28px 0 8px">Plačajte varščino</h3><p style="font-size: 15px; line-height: 1.55; color: #5B6376; margin: 0">Neposredno na stečajni račun. Če ne zmagate, se vrne.</p></div>
+        <div style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 20px; padding: 24px"><span class="disp" style="display: inline-flex; width: 36px; height: 36px; border-radius: 10px; background: #EEF0FF; color: #3E4BE0; font-weight: 700; align-items: center; justify-content: center">3</span><h3 class="disp" style="font-size: 19px; font-weight: 700; margin: 28px 0 8px">Dražite v živo</h3><p style="font-size: 15px; line-height: 1.55; color: #5B6376; margin: 0">Ponudbe v realnem času. Pozna ponudba podaljša dražbo za 2 minuti.</p></div>
+        <div style="background: #0B1020; color: #FFFFFF; border-radius: 20px; padding: 24px"><span class="disp" style="display: inline-flex; width: 36px; height: 36px; border-radius: 10px; background: #5B67FF; color: #FFFFFF; font-weight: 700; align-items: center; justify-content: center">4</span><h3 class="disp" style="font-size: 19px; font-weight: 700; margin: 28px 0 8px">Plačilo in prevzem</h3><p style="font-size: 15px; line-height: 1.55; color: #A3ABBD; margin: 0">Po potrditvi sodišča plačate kupnino in prevzamete predmet.</p></div>
+      </div>
+    </section>
+
+    <section id="upravitelji" style="margin-top: clamp(80px, 10vw, 128px); background: #0B1020; color: #FFFFFF; border-radius: 28px; padding: clamp(28px, 5vw, 56px); display: flex; flex-wrap: wrap; gap: 40px; align-items: center">
+      <div style="flex: 1 1 400px">
+        <div style="font-size: 14px; font-weight: 600; color: #8C96FF">Za stečajne upravitelje</div>
+        <h2 class="disp" style="font-size: clamp(30px, 4vw, 44px); font-weight: 700; letter-spacing: -1.2px; margin: 10px 0 0">Vsa dražba na enem zaslonu.</h2>
+        <p style="font-size: 17px; line-height: 1.55; color: #A3ABBD; margin: 16px 0 0; max-width: 480px">Varščine, ponudbe in zapisnik za sodišče na enem mestu.</p>
+        <a href="#" style="display: inline-block; margin-top: 28px; background: #FFFFFF; color: #0B1020; text-decoration: none; border-radius: 12px; padding: 15px 24px; font-size: 16px; font-weight: 600">Dogovorite se za predstavitev</a>
+      </div>
+    </section>
+
+    <section style="margin-top: clamp(80px, 10vw, 128px); display: flex; flex-wrap: wrap; gap: 40px">
+      <h2 class="disp" style="flex: 1 1 300px; font-size: clamp(32px, 4.6vw, 48px); font-weight: 700; letter-spacing: -1.4px; margin: 0">Pogosta vprašanja</h2>
+      <div style="flex: 2 1 520px; display: flex; flex-direction: column; gap: 10px">
+        <details style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 16px; padding: 20px 22px"><summary style="font-size: 17px; font-weight: 600; display: flex; justify-content: space-between; gap: 16px">Ali je nakup na spletni dražbi pravno veljaven?<span style="color: #3E4BE0">+</span></summary><p style="font-size: 15px; line-height: 1.6; color: #5B6376; margin: 10px 0 0">Da. Vsako prodajo predhodno odobri sodišče, ki vodi stečajni postopek.</p></details>
+        <details style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 16px; padding: 20px 22px"><summary style="font-size: 17px; font-weight: 600; display: flex; justify-content: space-between; gap: 16px">Kaj se zgodi z varščino, če ne zmagam?<span style="color: #3E4BE0">+</span></summary><p style="font-size: 15px; line-height: 1.6; color: #5B6376; margin: 10px 0 0">Upravitelj vam jo vrne po zaključku dražbe.</p></details>
+        <details style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 16px; padding: 20px 22px"><summary style="font-size: 17px; font-weight: 600; display: flex; justify-content: space-between; gap: 16px">Ali si lahko predmet ogledam?<span style="color: #3E4BE0">+</span></summary><p style="font-size: 15px; line-height: 1.6; color: #5B6376; margin: 10px 0 0">Da, ogled se dogovori z upraviteljem. Kontakt je na strani vsake dražbe.</p></details>
+        <details style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 16px; padding: 20px 22px"><summary style="font-size: 17px; font-weight: 600; display: flex; justify-content: space-between; gap: 16px">Kaj je predkupna pravica?<span style="color: #3E4BE0">+</span></summary><p style="font-size: 15px; line-height: 1.6; color: #5B6376; margin: 10px 0 0">Nekateri upravičenci lahko po dražbi kupijo predmet po najvišji ponujeni ceni. Pri dražbi je to vedno označeno.</p></details>
+      </div>
+    </section>
+  </main>
+
+  <footer style="margin-top: clamp(80px, 10vw, 128px); border-top: 1px solid #E4E7EC; background: #FFFFFF">
+    <div style="max-width: 1280px; margin: 0 auto; padding: 32px clamp(16px, 4vw, 40px); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; font-size: 14px; color: #6B7385">
+      <span>© 2026 [PODJETJE d.o.o.]</span>
+      <span style="display: flex; flex-wrap: wrap; gap: 20px"><a href="Pogoji.html" style="color: #6B7385; text-decoration: none">Splošni pogoji</a><a href="#" style="color: #6B7385; text-decoration: none">Zasebnost</a><a href="#" style="color: #6B7385; text-decoration: none">Kontakt</a></span>
+    </div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":4000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const live = '#3E4BE0', hot = '#D9480F', soon = '#6B7385';
+    return { cats: [
+      { name: 'Nepremičnine', count: '7 dražb v teku', items: [
+        { title: 'Trisobno stanovanje, 68 m²', place: 'Ljubljana – Bežigrad', price: '162.000 €', bids: '14 ponudb', time: '2 h 14 min', timeColor: hot, tint: '#E9ECF2' },
+        { title: 'Poslovni prostor, 240 m²', place: 'Kranj', price: '310.000 €', bids: 'navzdol', time: '1 dan', timeColor: live, tint: '#ECEEF3' },
+        { title: 'Garsonjera, 32 m²', place: 'Maribor', price: '64.000 €', bids: '5 ponudb', time: '3 dni', timeColor: live, tint: '#E7EAF0' },
+        { title: 'Zazidljivo zemljišče, 1.200 m²', place: 'Medvode', price: '95.000 €', bids: 'izklicna', time: 'Začne 15. 12.', timeColor: soon, tint: '#ECEEF3' } ] },
+      { name: 'Vozila', count: '5 dražb v teku', items: [
+        { title: 'MAN TGX, 2019', place: 'Celje', price: '38.500 €', bids: '6 ponudb', time: '1 dan', timeColor: live, tint: '#E7EAF0' },
+        { title: 'Škoda Octavia, 2021', place: 'Novo mesto', price: '11.200 €', bids: '4 ponudbe', time: '2 dni', timeColor: live, tint: '#E9ECF2' },
+        { title: 'VW Transporter, 2018', place: 'Koper', price: '9.400 €', bids: '2 ponudbi', time: '4 dni', timeColor: live, tint: '#ECEEF3' },
+        { title: 'Prikolica Krone, 2015', place: 'Celje', price: '6.000 €', bids: 'izklicna', time: 'Začne 18. 12.', timeColor: soon, tint: '#E7EAF0' } ] },
+      { name: 'Stroji in oprema', count: '6 dražb v teku', items: [
+        { title: 'Pisarniška oprema (sklop)', place: 'Ljubljana', price: '2.400 €', bids: '9 ponudb', time: '5 h', timeColor: hot, tint: '#ECEEF3' },
+        { title: 'CNC obdelovalni center', place: 'Maribor', price: '21.000 €', bids: '3 ponudbe', time: '3 dni', timeColor: live, tint: '#E9ECF2' },
+        { title: 'Viličar Linde H30', place: 'Celje', price: '6.900 €', bids: '2 ponudbi', time: '5 dni', timeColor: live, tint: '#E7EAF0' },
+        { title: 'Gradbeni oder, 400 m²', place: 'Kranj', price: '3.100 €', bids: '1 ponudba', time: '6 dni', timeColor: live, tint: '#ECEEF3' } ] }
+    ] };
+  }
+}
+</script>
+</body>
+</html>

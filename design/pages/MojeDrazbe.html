@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<title>Moj račun – moje dražbe</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#F6F7F9}
+a{color:#3E4BE0}a:hover{color:#2B36B8}
+.num{font-variant-numeric:tabular-nums}
+.disp{font-family:'Host Grotesk',sans-serif}
+@media (max-width: 860px){.acct-nav{flex-direction:row !important;max-width:none !important}}
+</style>
+</helmet>
+<div style="font-family: 'Host Grotesk', system-ui, sans-serif; color: #0B1020; background: #F6F7F9; min-height: 100vh">
+  <header style="background: #FFFFFF; border-bottom: 1px solid #ECEEF2">
+    <div style="max-width: 1280px; margin: 0 auto; padding: 16px clamp(16px, 4vw, 40px); display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+      <a href="Landing.html" class="disp" aria-label="Slobid" style="font-size: 24px; font-weight: 800; letter-spacing: -0.8px; display: flex; align-items: baseline; color: #0B1020; text-decoration: none">Slo<span style="color: #5B67FF">bid</span><span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #0B1020; margin-left: 2px"></span></a>
+      <nav style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 15px; font-weight: 500">
+        <a href="Seznam.html" style="color: #3B4256; text-decoration: none; padding: 10px 12px">Dražbe</a>
+        <a href="MojeDrazbe.html" style="display: flex; align-items: center; gap: 8px; color: #0B1020; text-decoration: none; padding: 6px 12px 6px 6px; border: 1px solid #E4E7EC; border-radius: 999px; font-weight: 600"><span style="width: 30px; height: 30px; border-radius: 50%; background: #EEF0FF; color: #3E4BE0; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center">JN</span>Moj račun</a>
+      </nav>
+    </div>
+  </header>
+
+  <main style="max-width: 1120px; margin: 0 auto; padding: 40px clamp(16px, 4vw, 40px) 96px">
+    <h1 class="disp" style="font-size: clamp(30px, 4vw, 40px); font-weight: 700; letter-spacing: -1.2px; margin: 0">Moj račun</h1>
+    <div style="display: flex; flex-wrap: wrap; gap: 28px; margin-top: 24px; align-items: flex-start">
+      <nav class="acct-nav" style="flex: 1 1 200px; max-width: 220px; display: flex; flex-wrap: wrap; flex-direction: column; gap: 4px"><a href="MojeDrazbe.html" style="padding: 11px 14px; border-radius: 10px; text-decoration: none; font-size: 15px; font-weight: 600; color: #0B1020; background: #FFFFFF; border: 1px solid #E4E7EC; white-space: nowrap">Moje dražbe</a><a href="Profil.html" style="padding: 11px 14px; border-radius: 10px; text-decoration: none; font-size: 15px; font-weight: 500; color: #3B4256; background: transparent; border: 1px solid transparent; white-space: nowrap">Profil</a><a href="Landing.html" style="padding: 11px 14px; border-radius: 10px; text-decoration: none; font-size: 15px; font-weight: 500; color: #6B7385; white-space: nowrap">Odjava</a></nav>
+      <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+        <div style="display: flex; gap: 4px; background: #ECEEF2; border-radius: 12px; padding: 4px; align-self: flex-start">
+          <button style="border: none; background: #FFFFFF; box-shadow: 0 1px 2px #0B10201A; border-radius: 9px; padding: 8px 14px; font-size: 14px; font-weight: 600; font-family: inherit">Aktivne <span style="color: #6B7385">3</span></button>
+          <a href="MojeDrazbeZakljucene.html" style="text-decoration: none; border: none; background: transparent; border-radius: 9px; padding: 8px 14px; font-size: 14px; font-weight: 500; font-family: inherit; color: #3B4256">Zaključene <span style="color: #6B7385">3</span></a>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 18px; padding: 12px; color: #0B1020">
+          <div style="width: 112px; height: 84px; border-radius: 12px; background: #E9ECF2; flex-shrink: 0"></div>
+          <div style="flex: 1 1 200px; min-width: 0"><div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><span style="display: inline-flex; align-items: center; gap: 6px; background: #EAF8EF; color: #15803D; border-radius: 999px; padding: 5px 10px; font-size: 13px; font-weight: 600; white-space: nowrap"><span style="width: 6px; height: 6px; border-radius: 50%; background: #15803D"></span>Vodite</span><span style="font-size: 13px; color: #6B7385">še 2 h 14 min</span></div><a href="Drazba.html" style="display: block; font-size: 17px; font-weight: 600; margin-top: 8px; color: #0B1020; text-decoration: none">Trisobno stanovanje, 68 m²</a><div style="font-size: 14px; color: #6B7385; margin-top: 2px">Ljubljana – Bežigrad</div></div>
+          <div class="num" style="display: flex; gap: 24px; align-items: center; padding-right: 8px"><div style="text-align: right"><div style="font-size: 12px; color: #6B7385">Vaša ponudba</div><div style="font-size: 17px; font-weight: 700">162.000 €</div></div><div style="text-align: right"><div style="font-size: 12px; color: #6B7385">Najvišja</div><div style="font-size: 17px; font-weight: 700">162.000 €</div></div></div>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 18px; padding: 12px; color: #0B1020">
+          <div style="width: 112px; height: 84px; border-radius: 12px; background: #ECEEF3; flex-shrink: 0"></div>
+          <div style="flex: 1 1 200px; min-width: 0"><div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><span style="display: inline-flex; align-items: center; gap: 6px; background: #FDECEC; color: #B42318; border-radius: 999px; padding: 5px 10px; font-size: 13px; font-weight: 600; white-space: nowrap"><span style="width: 6px; height: 6px; border-radius: 50%; background: #B42318"></span>Preglasovani</span><span style="font-size: 13px; color: #6B7385">še 1 dan</span></div><a href="Drazba.html" style="display: block; font-size: 17px; font-weight: 600; margin-top: 8px; color: #0B1020; text-decoration: none">MAN TGX, 2019</a><div style="font-size: 14px; color: #6B7385; margin-top: 2px">Celje</div></div>
+          <div class="num" style="display: flex; gap: 24px; align-items: center; padding-right: 8px"><div style="text-align: right"><div style="font-size: 12px; color: #6B7385">Vaša ponudba</div><div style="font-size: 17px; font-weight: 700">37.000 €</div></div><div style="text-align: right"><div style="font-size: 12px; color: #6B7385">Najvišja</div><div style="font-size: 17px; font-weight: 700">38.500 €</div></div><a href="Drazba.html" style="background: #0B1020; color: #FFFFFF; border: none; text-decoration: none; border-radius: 10px; padding: 10px 14px; font-size: 14px; font-weight: 600; white-space: nowrap">Ponudi znova</a></div>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 18px; padding: 12px; color: #0B1020">
+          <div style="width: 112px; height: 84px; border-radius: 12px; background: #E7EAF0; flex-shrink: 0"></div>
+          <div style="flex: 1 1 200px; min-width: 0"><div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><span style="display: inline-flex; align-items: center; gap: 6px; background: #FFF4E5; color: #B45309; border-radius: 999px; padding: 5px 10px; font-size: 13px; font-weight: 600; white-space: nowrap"><span style="width: 6px; height: 6px; border-radius: 50%; background: #B45309"></span>Čaka plačilo varščine</span><span style="font-size: 13px; color: #6B7385">začne 15. 12.</span></div><a href="Drazba.html" style="display: block; font-size: 17px; font-weight: 600; margin-top: 8px; color: #0B1020; text-decoration: none">Poslovni prostor, 240 m²</a><div style="font-size: 14px; color: #6B7385; margin-top: 2px">Kranj</div></div>
+          <div class="num" style="display: flex; gap: 24px; align-items: center; padding-right: 8px"><div style="text-align: right"><div style="font-size: 12px; color: #6B7385">Varščina</div><div style="font-size: 17px; font-weight: 700">31.000 €</div></div><div style="text-align: right"><div style="font-size: 12px; color: #6B7385">Rok</div><div style="font-size: 17px; font-weight: 700">14. 12.</div></div><a href="Prijava2.html" style="background: #FFFFFF; color: #0B1020; border: 1px solid #D4D8E0; text-decoration: none; border-radius: 10px; padding: 10px 14px; font-size: 14px; font-weight: 600; white-space: nowrap">Navodila za plačilo</a></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

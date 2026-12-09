@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<title>Vse dražbe</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#F6F7F9}
+a{color:#3E4BE0}a:hover{color:#2B36B8}
+.num{font-variant-numeric:tabular-nums}
+.disp{font-family:'Host Grotesk',sans-serif}
+@media (max-width: 860px){.d-only{display:none !important}.m-only{display:flex !important}}
+</style>
+</helmet>
+<div style="font-family: 'Host Grotesk', system-ui, sans-serif; color: #0B1020; background: #F6F7F9; min-height: 100vh">
+  <header style="background: #FFFFFF; border-bottom: 1px solid #ECEEF2">
+    <div style="max-width: 1280px; margin: 0 auto; padding: 16px clamp(16px, 4vw, 40px); display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+      <a href="Landing.html" class="disp" aria-label="Slobid" style="font-size: 24px; font-weight: 800; letter-spacing: -0.8px; display: flex; align-items: baseline; color: #0B1020; text-decoration: none">Slo<span style="color: #5B67FF">bid</span><span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #0B1020; margin-left: 2px"></span></a>
+      <nav style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 15px; font-weight: 500">
+        <a href="Seznam.html" style="color: #0B1020; text-decoration: none; padding: 10px 12px; font-weight: 600">Dražbe</a>
+        <a href="Landing.html" style="color: #3B4256; text-decoration: none; padding: 10px 12px">Kako deluje</a>
+        <a href="Prijava.html" style="color: #3B4256; text-decoration: none; padding: 10px 12px">Prijava</a>
+        <a href="Registracija.html" style="background: #0B1020; color: #FFFFFF; text-decoration: none; padding: 11px 18px; border-radius: 10px; font-weight: 600">Odpri račun</a>
+      </nav>
+    </div>
+  </header>
+
+  <main style="max-width: 1280px; margin: 0 auto; padding: clamp(28px, 4vw, 48px) clamp(16px, 4vw, 40px) 96px">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 20px">
+      <div>
+        <h1 class="disp" style="font-size: clamp(34px, 5vw, 52px); font-weight: 700; letter-spacing: -1.6px; margin: 0">Vse dražbe</h1>
+      </div>
+      <div style="flex: 0 1 440px; display: flex; align-items: center; gap: 10px; background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 14px; padding: 4px 4px 4px 16px">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6B7385" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+        <label for="q" style="position: absolute; left: -9999px">Iskanje</label>
+        <input id="q" placeholder="Naziv, kraj ali opr. št." style="flex: 1; min-width: 0; border: none; outline: none; font-size: 15px; font-family: inherit; padding: 12px 0; background: transparent">
+        <button style="background: #5B67FF; color: #FFFFFF; border: none; border-radius: 10px; padding: 0 18px; min-height: 44px; font-size: 15px; font-weight: 600; font-family: inherit">Išči</button>
+      </div>
+    </div>
+
+    <div class="m-only" style="display: none; margin-top: 20px; flex-direction: column; gap: 12px">
+      <div style="display: flex; gap: 8px">
+        <a href="FiltriMobil.html" style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; background: #0B1020; color: #FFFFFF; text-decoration: none; border-radius: 12px; padding: 12px; font-size: 15px; font-weight: 600"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"></path></svg>Filtri · 2</a>
+        <label for="sortm" style="position: absolute; left: -9999px">Razvrsti</label><select id="sortm" style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 12px; padding: 10px 12px; font-size: 14px; font-weight: 500; font-family: inherit"><option>Najprej se končajo</option><option>Najnižja cena</option><option>Najnovejše</option></select>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><span style="display: inline-flex; align-items: center; gap: 8px; background: #0B1020; color: #FFFFFF; border-radius: 999px; padding: 6px 8px 6px 12px; font-size: 13px; font-weight: 600">Nepremičnine<button aria-label="Odstrani Nepremičnine" style="width: 20px; height: 20px; border-radius: 50%; border: none; background: #FFFFFF26; color: #FFFFFF; font-size: 13px; line-height: 1; padding: 0; cursor: pointer">×</button></span><span style="display: inline-flex; align-items: center; gap: 8px; background: #0B1020; color: #FFFFFF; border-radius: 999px; padding: 6px 8px 6px 12px; font-size: 13px; font-weight: 600">V teku<button aria-label="Odstrani V teku" style="width: 20px; height: 20px; border-radius: 50%; border: none; background: #FFFFFF26; color: #FFFFFF; font-size: 13px; line-height: 1; padding: 0; cursor: pointer">×</button></span><a href="#" style="font-size: 13px; font-weight: 600">Počisti vse</a></div>
+    </div>
+    <div style="margin-top: 28px; display: flex; gap: 28px; align-items: flex-start">
+      <aside class="d-only" style="flex: 0 0 280px; background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 20px; padding: 22px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 22px"><span style="font-size: 18px; font-weight: 700">Filtri</span><a href="#" style="font-size: 13px; font-weight: 600">Počisti</a></div>
+        <div style="display: flex; flex-direction: column; gap: 26px">
+          <div><div style="font-size: 15px; font-weight: 700; margin-bottom: 12px">Kategorija</div><div style="display: flex; flex-wrap: wrap; gap: 8px"><button style="border: none; background: #0B1020; color: #FFFFFF; border-radius: 999px; padding: 10px 16px; font-size: 14px; font-weight: 600; font-family: inherit">Nepremičnine</button><button style="border: 1px solid #E4E7EC; background: #FFFFFF; color: #0B1020; border-radius: 999px; padding: 10px 16px; font-size: 14px; font-weight: 500; font-family: inherit">Vozila</button><button style="border: 1px solid #E4E7EC; background: #FFFFFF; color: #0B1020; border-radius: 999px; padding: 10px 16px; font-size: 14px; font-weight: 500; font-family: inherit">Stroji in oprema</button><button style="border: 1px solid #E4E7EC; background: #FFFFFF; color: #0B1020; border-radius: 999px; padding: 10px 16px; font-size: 14px; font-weight: 500; font-family: inherit">Zaloge</button></div></div>
+          <div style="background: #F6F7F9; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 16px">
+            <div><div style="font-size: 13px; font-weight: 600; color: #6B7385; margin-bottom: 10px">Vrsta nepremičnine</div><div style="display: flex; flex-wrap: wrap; gap: 6px"><button style="border: none; background: #0B1020; color: #FFFFFF; border-radius: 999px; padding: 8px 12px; font-size: 13px; font-weight: 600; font-family: inherit">Stanovanje</button><button style="border: 1px solid #E4E7EC; background: #FFFFFF; color: #0B1020; border-radius: 999px; padding: 8px 12px; font-size: 13px; font-weight: 500; font-family: inherit">Hiša</button><button style="border: 1px solid #E4E7EC; background: #FFFFFF; color: #0B1020; border-radius: 999px; padding: 8px 12px; font-size: 13px; font-weight: 500; font-family: inherit">Poslovni prostor</button><button style="border: 1px solid #E4E7EC; background: #FFFFFF; color: #0B1020; border-radius: 999px; padding: 8px 12px; font-size: 13px; font-weight: 500; font-family: inherit">Zemljišče</button></div></div>
+            <div><div style="font-size: 13px; font-weight: 600; color: #6B7385; margin-bottom: 10px">Površina</div><div class="num" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px"><div style="border: 1px solid #E4E7EC; background: #FFFFFF; border-radius: 12px; padding: 8px 12px"><div style="font-size: 12px; color: #6B7385">Od</div><div style="font-size: 15px; font-weight: 600">50 m²</div></div><div style="border: 1px solid #E4E7EC; background: #FFFFFF; border-radius: 12px; padding: 8px 12px"><div style="font-size: 12px; color: #6B7385">Do</div><div style="font-size: 15px; font-weight: 600">200 m²</div></div></div></div>
+          </div>
+          <div><div style="font-size: 15px; font-weight: 700; margin-bottom: 12px">Cena</div><div>
+            <div style="position: relative; height: 24px; margin: 4px 10px 14px">
+              <div style="position: absolute; left: 0; right: 0; top: 11px; height: 3px; border-radius: 2px; background: #E4E7EC"></div>
+              <div style="position: absolute; left: 10%; right: 35%; top: 11px; height: 3px; border-radius: 2px; background: #5B67FF"></div>
+              <span style="position: absolute; left: 10%; top: 2px; margin-left: -10px; width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; border: 2px solid #5B67FF; box-sizing: border-box"></span>
+              <span style="position: absolute; left: 65%; top: 2px; margin-left: -10px; width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; border: 2px solid #5B67FF; box-sizing: border-box"></span>
+            </div>
+            <div class="num" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+              <div style="border: 1px solid #E4E7EC; border-radius: 12px; padding: 8px 12px"><div style="font-size: 12px; color: #6B7385">Od</div><div style="font-size: 15px; font-weight: 600">10.000 €</div></div>
+              <div style="border: 1px solid #E4E7EC; border-radius: 12px; padding: 8px 12px"><div style="font-size: 12px; color: #6B7385">Do</div><div style="font-size: 15px; font-weight: 600">200.000 €</div></div>
+            </div>
+          </div></div>
+          <div><div style="font-size: 15px; font-weight: 700; margin-bottom: 12px">Lokacija</div><div style="border: 1px solid #E4E7EC; border-radius: 12px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center"><span><span style="display: block; font-size: 12px; color: #6B7385">Regija</span><span style="display: block; font-size: 15px; font-weight: 500">Vsa Slovenija</span></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B7385" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></div></div>
+          <div><div style="font-size: 15px; font-weight: 700; margin-bottom: 12px">Pod cenitvijo</div><div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; background: #ECEEF2; border-radius: 12px; padding: 4px"><button style="border: none; background: transparent; box-shadow: none; border-radius: 9px; padding: 10px 0; font-size: 14px; font-weight: 500; font-family: inherit; color: #3B4256">Vse</button><button style="border: none; background: transparent; box-shadow: none; border-radius: 9px; padding: 10px 0; font-size: 14px; font-weight: 500; font-family: inherit; color: #3B4256">10 %+</button><button style="border: none; background: #FFFFFF; box-shadow: 0 1px 2px #0B10201A; border-radius: 9px; padding: 10px 0; font-size: 14px; font-weight: 600; font-family: inherit; color: #0B1020">20 %+</button><button style="border: none; background: transparent; box-shadow: none; border-radius: 9px; padding: 10px 0; font-size: 14px; font-weight: 500; font-family: inherit; color: #3B4256">30 %+</button></div></div>
+          <div><div style="font-size: 15px; font-weight: 700; margin-bottom: 12px">Konec dražbe</div><div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: #ECEEF2; border-radius: 12px; padding: 4px"><button style="border: none; background: transparent; box-shadow: none; border-radius: 9px; padding: 10px 0; font-size: 14px; font-weight: 500; font-family: inherit; color: #3B4256">Danes</button><button style="border: none; background: transparent; box-shadow: none; border-radius: 9px; padding: 10px 0; font-size: 14px; font-weight: 500; font-family: inherit; color: #3B4256">V 7 dneh</button><button style="border: none; background: #FFFFFF; box-shadow: 0 1px 2px #0B10201A; border-radius: 9px; padding: 10px 0; font-size: 14px; font-weight: 600; font-family: inherit; color: #0B1020">Kadarkoli</button></div></div>
+          <div><div style="font-size: 15px; font-weight: 700; margin-bottom: 12px">Status</div><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; background: #ECEEF2; border-radius: 12px; padding: 4px"><button style="border: none; background: #FFFFFF; box-shadow: 0 1px 2px #0B10201A; border-radius: 9px; padding: 10px 0; font-size: 14px; font-weight: 600; font-family: inherit; color: #0B1020">V teku</button><button style="border: none; background: transparent; box-shadow: none; border-radius: 9px; padding: 10px 0; font-size: 14px; font-weight: 500; font-family: inherit; color: #3B4256">Prihajajoče</button></div></div>
+          <div><div style="font-size: 15px; font-weight: 700; margin-bottom: 12px">Vrsta dražbe</div><div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: #ECEEF2; border-radius: 12px; padding: 4px"><button style="border: none; background: #FFFFFF; box-shadow: 0 1px 2px #0B10201A; border-radius: 9px; padding: 10px 0; font-size: 14px; font-weight: 600; font-family: inherit; color: #0B1020">Vse</button><button style="border: none; background: transparent; box-shadow: none; border-radius: 9px; padding: 10px 0; font-size: 14px; font-weight: 500; font-family: inherit; color: #3B4256">Navzgor</button><button style="border: none; background: transparent; box-shadow: none; border-radius: 9px; padding: 10px 0; font-size: 14px; font-weight: 500; font-family: inherit; color: #3B4256">Navzdol</button></div></div>
+        </div>
+      </aside>
+      <div style="flex: 1; min-width: 0">
+        <div class="d-only" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px"><div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><span style="display: inline-flex; align-items: center; gap: 8px; background: #0B1020; color: #FFFFFF; border-radius: 999px; padding: 6px 8px 6px 12px; font-size: 13px; font-weight: 600">Nepremičnine<button aria-label="Odstrani Nepremičnine" style="width: 20px; height: 20px; border-radius: 50%; border: none; background: #FFFFFF26; color: #FFFFFF; font-size: 13px; line-height: 1; padding: 0; cursor: pointer">×</button></span><span style="display: inline-flex; align-items: center; gap: 8px; background: #0B1020; color: #FFFFFF; border-radius: 999px; padding: 6px 8px 6px 12px; font-size: 13px; font-weight: 600">V teku<button aria-label="Odstrani V teku" style="width: 20px; height: 20px; border-radius: 50%; border: none; background: #FFFFFF26; color: #FFFFFF; font-size: 13px; line-height: 1; padding: 0; cursor: pointer">×</button></span><a href="#" style="font-size: 13px; font-weight: 600">Počisti vse</a></div><div style="display: flex; align-items: center; gap: 8px"><label for="sort" style="position: absolute; left: -9999px">Razvrsti</label><select id="sort" style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 12px; padding: 10px 12px; font-size: 14px; font-weight: 500; font-family: inherit"><option>Najprej se končajo</option><option>Najnižja cena</option><option>Najnovejše</option></select></div></div>
+    <div class="num" style="margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 16px">
+          <sc-for list="{{items}}" as="it" hint-placeholder-count="8">
+            <a href="Drazba.html" style="text-decoration: none; color: inherit; background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 18px; padding: 8px; display: flex; flex-direction: column">
+              <div style="position: relative; width: 100%; aspect-ratio: 4 / 3; background: {{it.tint}}; border-radius: 12px">
+                <span style="position: absolute; left: 10px; top: 10px; background: #FFFFFF; border-radius: 8px; padding: 5px 9px; font-size: 12px; font-weight: 600; color: {{it.timeColor}}; display: flex; align-items: center; gap: 6px"><span style="width: 6px; height: 6px; border-radius: 50%; background: {{it.timeColor}}"></span>{{it.time}}</span>
+              </div>
+              <div style="padding: 12px 8px 8px">
+                <div style="font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{it.title}}</div>
+                <div style="font-size: 13px; color: #6B7385; margin-top: 2px">{{it.place}}</div>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px">
+                  <span class="disp" style="font-size: 20px; font-weight: 700; letter-spacing: -0.4px">{{it.price}}</span>
+                </div>
+              </div>
+            </a>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+
+    <div style="display: flex; justify-content: center; margin-top: 40px"><button style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 12px; padding: 14px 28px; font-size: 15px; font-weight: 600; font-family: inherit">Naloži več</button></div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const live = '#3E4BE0', hot = '#D9480F', soon = '#6B7385';
+    return { items: [
+      { title: 'Pisarniška oprema (sklop)', place: 'Ljubljana', price: '2.400 €', bids: '9 ponudb', time: '5 h', timeColor: hot, tint: '#ECEEF3' },
+      { title: 'Trisobno stanovanje, 68 m²', place: 'Ljubljana – Bežigrad', price: '162.000 €', bids: '14 ponudb', time: '2 h 14 min', timeColor: hot, tint: '#E9ECF2' },
+      { title: 'Poslovni prostor, 240 m²', place: 'Kranj', price: '310.000 €', bids: 'navzdol', time: '1 dan', timeColor: live, tint: '#ECEEF3' },
+      { title: 'MAN TGX, 2019', place: 'Celje', price: '38.500 €', bids: '6 ponudb', time: '1 dan', timeColor: live, tint: '#E7EAF0' },
+      { title: 'Škoda Octavia, 2021', place: 'Novo mesto', price: '11.200 €', bids: '4 ponudbe', time: '2 dni', timeColor: live, tint: '#E9ECF2' },
+      { title: 'CNC obdelovalni center', place: 'Maribor', price: '21.000 €', bids: '3 ponudbe', time: '3 dni', timeColor: live, tint: '#E7EAF0' },
+      { title: 'Garsonjera, 32 m²', place: 'Maribor', price: '64.000 €', bids: '5 ponudb', time: '3 dni', timeColor: live, tint: '#ECEEF3' },
+      { title: 'Zazidljivo zemljišče, 1.200 m²', place: 'Medvode', price: '95.000 €', bids: 'izklicna', time: 'Začne 15. 12.', timeColor: soon, tint: '#E9ECF2' }
+    ] };
+  }
+}
+</script>
+</body>
+</html>
