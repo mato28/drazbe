@@ -2,7 +2,14 @@ import { pgEnum } from 'drizzle-orm/pg-core';
 
 export const userRole = pgEnum('user_role', ['ADMIN', 'TRUSTEE', 'BIDDER']);
 
-export const lotType = pgEnum('lot_type', ['REAL_ESTATE']);
+/** Category of what is sold (kategorija). */
+export const lotType = pgEnum('lot_type', [
+  'REAL_ESTATE', // nepremičnina
+  'VEHICLE', // vozilo
+  'EQUIPMENT', // stroji in oprema
+  'INVENTORY', // zaloga
+  'OTHER', // drugo
+]);
 
 /** Kind of real estate, used for public filtering. */
 export const propertyKind = pgEnum('property_kind', [
@@ -107,5 +114,7 @@ export const saleStatus = pgEnum('sale_status', [
   'TRANSFER_PROPOSED',
   'TRANSFER_ORDER_ISSUED',
   'REGISTERED',
+  /** Movables: the item was handed over to the buyer (instead of transfer order + ZK). */
+  'HANDED_OVER',
   'DEFAULTED',
 ]);

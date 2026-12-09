@@ -117,11 +117,33 @@ export const lots = pgTable(
     landUse: text(), // namenska raba
     /** Agricultural land is subject to ZKZ pre-emption/approval rules. */
     isAgricultural: boolean().notNull().default(false),
+
+    // Movables (VEHICLE, EQUIPMENT, INVENTORY). Null for real estate.
+    /** Vehicle brand / equipment manufacturer (znamka, proizvajalec). */
+    manufacturer: text(),
+    /** Model or type. */
+    model: text(),
+    /** Year of manufacture (letnik). */
+    manufactureYear: integer(),
+    mileageKm: integer(), // prevoženi kilometri
+    vin: text(), // številka šasije
+    firstRegistration: date({ mode: 'string' }), // prva registracija
+    serialNumber: text(), // serijska številka
+    /** Quantity of a set or stock, with `unit` (kos, kg, m, paleta …). */
+    quantity: numeric({ precision: 14, scale: 3 }),
+    unit: text(),
+    storageLocation: text(), // lokacija skladišča
     ...timestamps,
   },
   (t) => [
     index().on(t.caseId),
     check('lots_area_positive', sql`${t.areaM2} IS NULL OR ${t.areaM2} > 0`),
+    check(
+      'lots_movable_numbers',
+      sql`(${t.manufactureYear} IS NULL OR ${t.manufactureYear} BETWEEN 1900 AND 2100)
+        AND (${t.mileageKm} IS NULL OR ${t.mileageKm} >= 0)
+        AND (${t.quantity} IS NULL OR ${t.quantity} > 0)`,
+    ),
     check(
       'lots_appraisal_non_negative',
       sql`${t.appraisalValueCents} IS NULL OR ${t.appraisalValueCents} >= 0`,

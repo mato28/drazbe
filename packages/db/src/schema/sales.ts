@@ -51,6 +51,8 @@ export const sales = pgTable(
     registeredAt: tstz(),
     /** Land registry (ZK) reference (Dn number). */
     registrationRef: text(),
+    /** Movables: when the trustee handed the item over to the buyer. */
+    handedOverAt: tstz(),
     defaultedAt: tstz(),
     defaultReason: text(),
     updatedBy: uuid().references(() => users.id, { onDelete: 'set null' }),
@@ -58,6 +60,9 @@ export const sales = pgTable(
   },
   (t) => [
     index().on(t.status),
-    check('sales_amounts', sql`${t.priceCents} > 0 AND ${t.depositAppliedCents} >= 0 AND ${t.downPaymentCents} >= 0`),
+    check(
+      'sales_amounts',
+      sql`${t.priceCents} > 0 AND ${t.depositAppliedCents} >= 0 AND ${t.downPaymentCents} >= 0`,
+    ),
   ],
 );

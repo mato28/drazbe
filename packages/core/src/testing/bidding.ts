@@ -6,6 +6,7 @@ import * as caseService from '../cases/service';
 import { type Actor } from '../context';
 import * as lotService from '../lots/service';
 import * as registrationService from '../registrations/service';
+import { type LotInput } from '@domik/shared';
 import { caseInput, type Harness, lotInput, NOW } from './harness';
 
 export interface TestBidder {
@@ -27,6 +28,8 @@ export interface LiveFixtureOptions {
   preemption?: Record<number, number>;
   /** Leave the auction PUBLISHED instead of starting it. */
   start?: boolean;
+  /** Overrides for the lot (e.g. another category). */
+  lot?: Partial<LotInput>;
 }
 
 /**
@@ -36,12 +39,12 @@ export interface LiveFixtureOptions {
 export async function liveAuction(
   h: Harness,
   input: AuctionInput,
-  { bidders: count = 2, preemption = {}, start = true }: LiveFixtureOptions = {},
+  { bidders: count = 2, preemption = {}, start = true, lot: lotOver = {} }: LiveFixtureOptions = {},
 ): Promise<LiveFixture> {
   h.clock.set(NOW);
   const trustee = await h.trustee();
   const c = await caseService.createCase(h.ctx, trustee, caseInput());
-  const lot = await lotService.createLot(h.ctx, trustee, c.id, lotInput());
+  const lot = await lotService.createLot(h.ctx, trustee, c.id, lotInput(lotOver));
   const draft = await auctionService.createAuction(h.ctx, trustee, lot.id, input);
   let auction = await auctionService.publishAuction(h.ctx, trustee, draft.id);
 

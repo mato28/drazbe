@@ -1,4 +1,5 @@
-import { auctionService, caseService, formatIban } from '@domik/core';
+import { auctionService, caseService, formatIban, lotSpecs } from '@domik/core';
+import { LOT_TYPE_LABEL } from '@domik/shared';
 import { Plus } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -117,7 +118,10 @@ export default async function CasePage({
                 <TitleCell
                   href={`/upravitelj/predmeti/${lot.id}`}
                   title={lot.title}
-                  sub={[lot.address, lot.idZnak && `ID znak ${lot.idZnak}`]
+                  sub={(lot.type === 'REAL_ESTATE'
+                    ? [lot.address, lot.idZnak && `ID znak ${lot.idZnak}`]
+                    : [LOT_TYPE_LABEL[lot.type], lotSpecs(lot)]
+                  )
                     .filter(Boolean)
                     .join(' · ')}
                 />

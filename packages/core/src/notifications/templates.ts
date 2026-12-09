@@ -87,6 +87,13 @@ const templates = {
     forTrustee: z.boolean(),
     url: z.string(),
   }),
+  /** A milestone after payment (transfer order, land register, handover), for the buyer. */
+  'sale.progress': z.object({
+    lotTitle: z.string(),
+    step: z.string(),
+    at: z.string(),
+    url: z.string(),
+  }),
   'sale.defaulted': z.object({ lotTitle: z.string(), reason: z.string(), url: z.string() }),
   'deposit.refunded': z.object({ lotTitle: z.string(), amount: z.string(), url: z.string() }),
 } satisfies Record<string, z.ZodType>;
@@ -365,6 +372,14 @@ const renderers: Record<TemplateName, (payload: unknown) => RenderedEmail> = {
             `pri nakupu »${p.lotTitle}« je ${p.deadline} potekel rok (${p.task}).`,
             'Obveznost izpolnite čim prej in se obrnite na upravitelja. Ob neizpolnitvi varščina zapade v korist stečajne mase.',
           ],
+      { label: 'Odpri dražbo', url: p.url },
+    );
+  },
+  'sale.progress': (payload) => {
+    const p = templates['sale.progress'].parse(payload);
+    return message(
+      `Nakup »${p.lotTitle}«: ${p.step}`,
+      [`za nakup »${p.lotTitle}« je bil ${p.at} zabeležen nov korak: ${p.step}.`],
       { label: 'Odpri dražbo', url: p.url },
     );
   },

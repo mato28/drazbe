@@ -3,6 +3,9 @@
 import {
   BELOW_APPRAISAL_STEPS,
   LISTED_PHASES,
+  LOT_CATEGORY_LABEL,
+  LOT_TYPE_SLUG,
+  LOT_TYPES,
   PROPERTY_KIND_LABEL,
   PROPERTY_KINDS,
   PUBLIC_PHASE_LABEL,
@@ -22,6 +25,8 @@ import {
   type FilterValues,
   filtersHref,
   filtersQuery,
+  REAL_ESTATE_SLUG,
+  withFilter,
 } from './filter-values';
 
 type SetValue = (key: keyof FilterValues, value: string | undefined, commit?: boolean) => void;
@@ -156,31 +161,54 @@ function FilterFields({
 
   return (
     <div className="flex flex-col gap-[26px]">
-      <div className="flex flex-col gap-4 rounded-[16px] bg-page p-4">
-        <div>
-          <div className="mb-2.5 text-[13px] font-semibold text-subtle">Vrsta nepremičnine</div>
-          <div className="flex flex-wrap gap-1.5">
-            {PROPERTY_KINDS.map((k) => (
-              <Chip
-                key={k}
-                on={values.vrsta === k}
-                onClick={() => {
-                  set('vrsta', values.vrsta === k ? undefined : k, true);
-                }}
-              >
-                {PROPERTY_KIND_LABEL[k]}
-              </Chip>
-            ))}
-          </div>
+      <Group title="Kategorija">
+        <div className="flex flex-wrap gap-1.5">
+          {LOT_TYPES.map((t) => (
+            <Chip
+              key={t}
+              on={values.kategorija === LOT_TYPE_SLUG[t]}
+              onClick={() => {
+                const slug = LOT_TYPE_SLUG[t];
+                set('kategorija', values.kategorija === slug ? undefined : slug, true);
+              }}
+            >
+              {LOT_CATEGORY_LABEL[t]}
+            </Chip>
+          ))}
         </div>
-        <div>
-          <div className="mb-2.5 text-[13px] font-semibold text-subtle">Površina</div>
-          <div className="grid grid-cols-2 gap-2">
-            {range('povrsinaOd', 'Od', 'm²')}
-            {range('povrsinaDo', 'Do', 'm²')}
+        {/* Kind and area only for real estate (design: grey box under the chosen category). */}
+        {values.kategorija === REAL_ESTATE_SLUG && (
+          <div className="mt-3">
+            <div className="flex flex-col gap-4 rounded-[16px] bg-page p-4">
+              <div>
+                <div className="mb-2.5 text-[13px] font-semibold text-subtle">
+                  Vrsta nepremičnine
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {PROPERTY_KINDS.map((k) => (
+                    <Chip
+                      key={k}
+                      on={values.vrsta === k}
+                      onClick={() => {
+                        set('vrsta', values.vrsta === k ? undefined : k, true);
+                      }}
+                    >
+                      {PROPERTY_KIND_LABEL[k]}
+                    </Chip>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <div className="mb-2.5 text-[13px] font-semibold text-subtle">Površina</div>
+                <div className="grid grid-cols-2 gap-2">
+                  {range('povrsinaOd', 'Od', 'm²')}
+                  {range('povrsinaDo', 'Do', 'm²')}
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+        )}
+      </Group>
 
       <Group title="Cena">
         <div className="grid grid-cols-2 gap-2">
@@ -303,7 +331,7 @@ export function FilterSidebar({
   }
 
   const set: SetValue = (key, value, commit) => {
-    const next = { ...values, [key]: value };
+    const next = withFilter(values, key, value);
     setValues(next);
     if (commit) router.replace(filtersHref(next), { scroll: false });
   };
@@ -383,7 +411,7 @@ export function MobileFilters({
   };
   const close = () => dialog.current?.close();
   const set: SetValue = (key, value) => {
-    setValues((v) => ({ ...v, [key]: value }));
+    setValues((v) => withFilter(v, key, value));
   };
 
   return (

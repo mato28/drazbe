@@ -11,6 +11,8 @@ import {
   formatCents,
   formatDateTime,
   LOT_DOCUMENT_KIND_LABEL,
+  LOT_TYPE_LABEL,
+  LOT_TYPE_SLUG,
   type LotDocumentKind,
   PROPERTY_KIND_LABEL,
 } from '@domik/shared';
@@ -46,9 +48,21 @@ const loadAuction = cache(async (id: string): Promise<PublicAuctionDetail | null
   }
 });
 
+/** "Stanovanje" for real estate, else the category ("Vozilo"). */
+const kindLabel = (a: PublicAuctionDetail) =>
+  a.lotType === 'REAL_ESTATE' ? PROPERTY_KIND_LABEL[a.propertyKind] : LOT_TYPE_LABEL[a.lotType];
+
+const thousands = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const quantity = (q: string, unit: string | null) =>
+  `${q.replace(/\.?0+$/, '').replace('.', ',')}${unit ? ` ${unit}` : ''}`;
+const isoDay = (d: string) => {
+  const [y, m, day] = d.split('-').map(Number);
+  return `${String(day)}. ${String(m)}. ${String(y)}`;
+};
+
 function summaryLine(a: PublicAuctionDetail): string {
   return [
-    PROPERTY_KIND_LABEL[a.propertyKind],
+    kindLabel(a),
     a.municipality,
     formatArea(a.areaM2),
     `izklicna cena ${formatCents(a.startingPriceCents)}`,
@@ -81,7 +95,12 @@ function jsonLd(a: PublicAuctionDetail): string {
   const abs = (path: string): string => new URL(path, serverConfig().APP_URL).toString();
   const data = {
     '@context': 'https://schema.org',
-    '@type': 'RealEstateListing',
+    '@type':
+      a.lotType === 'REAL_ESTATE'
+        ? 'RealEstateListing'
+        : a.lotType === 'VEHICLE'
+          ? 'Vehicle'
+          : 'Product',
     name: a.title,
     description: a.lot.description ?? summaryLine(a),
     url: abs(`/drazbe/${a.id}`),
@@ -169,7 +188,10 @@ export default async function AuctionDetailPage({ params }: Props) {
     signedIn: user !== null,
     registerHref: `/drazitelj/drazbe/${a.id}`,
     loginHref: `/prijava?naprej=${encodeURIComponent(here)}`,
-    similarHref: `/drazbe?vrsta=${a.propertyKind}`,
+    similarHref:
+      a.lotType === 'REAL_ESTATE'
+        ? `/drazbe?vrsta=${a.propertyKind}`
+        : `/drazbe?kategorija=${LOT_TYPE_SLUG[a.lotType]}`,
     registration: r
       ? {
           status: r.status,
@@ -233,16 +255,43 @@ export default async function AuctionDetailPage({ params }: Props) {
 
             <Section title="Podatki">
               <Rows>
-                <Row label="Vrsta">{PROPERTY_KIND_LABEL[a.propertyKind]}</Row>
-                <Row label="Površina">{area}</Row>
-                <Row label="Naslov">{a.lot.address}</Row>
-                <Row label="Katastrska občina">{a.lot.cadastralMunicipality}</Row>
-                <Row label="Parcelna številka">{a.lot.parcelNumber}</Row>
-                <Row label="Stavba / del stavbe">
-                  {[a.lot.buildingId, a.lot.partId].filter(Boolean).join(' / ')}
-                </Row>
-                <Row label="ID znak">{a.lot.idZnak}</Row>
-                <Row label="Namenska raba">{a.lot.landUse}</Row>
+                {a.lotType === 'REAL_ESTATE' ? (
+                  <>
+                    <Row label="Vrsta">{PROPERTY_KIND_LABEL[a.propertyKind]}</Row>
+                    <Row label="Površina">{area}</Row>
+                    <Row label="Naslov">{a.lot.address}</Row>
+                    <Row label="Katastrska občina">{a.lot.cadastralMunicipality}</Row>
+                    <Row label="Parcelna številka">{a.lot.parcelNumber}</Row>
+                    <Row label="Stavba / del stavbe">
+                      {[a.lot.buildingId, a.lot.partId].filter(Boolean).join(' / ')}
+                    </Row>
+                    <Row label="ID znak">{a.lot.idZnak}</Row>
+                    <Row label="Namenska raba">{a.lot.landUse}</Row>
+                  </>
+                ) : (
+                  <>
+                    <Row label="Kategorija">{LOT_TYPE_LABEL[a.lotType]}</Row>
+                    <Row label={a.lotType === 'VEHICLE' ? 'Znamka' : 'Proizvajalec'}>
+                      {a.lot.manufacturer}
+                    </Row>
+                    <Row label={a.lotType === 'VEHICLE' ? 'Model' : 'Model / tip'}>
+                      {a.lot.model}
+                    </Row>
+                    <Row label="Letnik">{a.lot.manufactureYear}</Row>
+                    <Row label="Prevoženi kilometri">
+                      {a.lot.mileageKm !== null && `${thousands(a.lot.mileageKm)} km`}
+                    </Row>
+                    <Row label="Prva registracija">
+                      {a.lot.firstRegistration && isoDay(a.lot.firstRegistration)}
+                    </Row>
+                    <Row label="Številka šasije (VIN)">{a.lot.vin}</Row>
+                    <Row label="Serijska številka">{a.lot.serialNumber}</Row>
+                    <Row label="Količina">
+                      {a.lot.quantity !== null && quantity(a.lot.quantity, a.lot.unit)}
+                    </Row>
+                    <Row label="Lokacija">{a.lot.storageLocation}</Row>
+                  </>
+                )}
                 <Row label="Ocenjena vrednost">
                   {a.lot.appraisalValueCents !== null && formatCents(a.lot.appraisalValueCents)}
                 </Row>

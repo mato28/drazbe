@@ -69,6 +69,16 @@ export function toLotDto(row: LotRow): LotDto {
     appraisalValueCents: str(row.appraisalValueCents),
     landUse: row.landUse,
     isAgricultural: row.isAgricultural,
+    manufacturer: row.manufacturer,
+    model: row.model,
+    manufactureYear: row.manufactureYear,
+    mileageKm: row.mileageKm,
+    vin: row.vin,
+    firstRegistration: row.firstRegistration,
+    serialNumber: row.serialNumber,
+    quantity: row.quantity,
+    unit: row.unit,
+    storageLocation: row.storageLocation,
   });
 }
 

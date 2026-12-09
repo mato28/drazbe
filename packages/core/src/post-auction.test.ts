@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { type LotInput } from '@domik/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { validateXML } from 'xmllint-wasm';
 import * as auctionService from './auctions/service';
@@ -74,8 +75,8 @@ async function remindersFor(auctionId: string): Promise<number> {
 }
 
 /** 3 bidders; bidder 0 bids the starting price, bidder 1 outbids; the clock ends the auction. */
-async function endedAuction(): Promise<LiveFixture & { buyer: Actor }> {
-  const f = await liveAuction(h, ascendingInput(), { bidders: 3 });
+async function endedAuction(lot: Partial<LotInput> = {}): Promise<LiveFixture & { buyer: Actor }> {
+  const f = await liveAuction(h, ascendingInput(), { bidders: 3, lot });
   const [b0, b1] = f.bidders;
   h.clock.set(new Date(START.getTime() + 60_000));
   await placeBid(h.ctx, b0!.actor, f.auction.id, {
@@ -353,6 +354,59 @@ describe('post-auction: other outcomes', () => {
       (await domainError(sales.declareDefault(h.ctx, f.trustee, f.auction.id, 'še enkrat'))).code,
     ).toBe('CONFLICT');
     expect(await remindersFor(f.auction.id)).toBe(0);
+  });
+
+  it('movable: movables contract, and the sale ends with the handover', async () => {
+    const f = await endedAuction({
+      type: 'VEHICLE',
+      title: 'MAN TGX, 2019',
+      propertyKind: 'OTHER',
+      cadastralMunicipality: null,
+      buildingId: null,
+      partId: null,
+      idZnak: null,
+      areaM2: null,
+      address: null,
+      manufacturer: 'MAN',
+      model: 'TGX 18.500',
+      manufactureYear: 2019,
+      mileageKm: 412_000,
+      vin: 'WMA06XZZ1KM123456',
+    });
+    await generateAuctionReports(h.ctx, f.auction.id);
+    const report = JSON.stringify(h.pdf.rendered.at(-1));
+    expect(report).toContain('Kategorija');
+    expect(report).toContain('MAN TGX 18.500, letnik 2019');
+    expect(report).not.toContain('ID znak');
+    await sales.generateContract(h.ctx, f.trustee, f.auction.id, {});
+    const contract = JSON.stringify(h.pdf.rendered.at(-1));
+    expect(contract).toContain('MAN TGX 18.500, letnik 2019, 412.000 km, VIN WMA06XZZ1KM123456');
+    expect(contract).toContain('Vozilo');
+    expect(contract).toContain('Z izročitvijo preide na kupca lastninska pravica');
+    expect(contract).not.toContain('zemljiški knjigi');
+    expect(contract).toContain('2026-12-m1');
+
+    h.clock.set(after(END, 2));
+    await sales.markSignedOnPaper(h.ctx, f.trustee, f.auction.id, {
+      ...pdf('scan'),
+      signedAt: after(END, 1),
+    });
+    await sales.recordSaleStep(h.ctx, f.trustee, f.auction.id, { step: 'PRICE_PAID' });
+    // No transfer order or land register for a movable: the next and last step is the handover.
+    expect(
+      (
+        await domainError(
+          sales.recordSaleStep(h.ctx, f.trustee, f.auction.id, { step: 'TRANSFER_PROPOSED' }),
+        )
+      ).code,
+    ).toBe('CONFLICT');
+    const handed = await sales.recordSaleStep(h.ctx, f.trustee, f.auction.id, {
+      step: 'HANDED_OVER',
+    });
+    expect(handed).toMatchObject({ status: 'HANDED_OVER', handedOverAt: after(END, 2) });
+    expect(await outbox('sale.progress', await emailOf(f.buyer))).toHaveLength(1);
+    expect(sales.allowedSteps('HANDED_OVER', 'VEHICLE')).toEqual([]);
+    expect(sales.allowedSteps('PRICE_PAID', 'REAL_ESTATE')).toEqual(['TRANSFER_PROPOSED']);
   });
 
   it('contract signed on paper: scan + signing date conclude the contract', async () => {

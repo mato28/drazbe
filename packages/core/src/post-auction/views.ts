@@ -50,7 +50,7 @@ async function saleView(ctx: ServiceContext, auctionId: string): Promise<SaleVie
     sale: d.sale,
     amounts: saleAmounts(d.sale),
     deadline: currentDeadline(d.sale),
-    nextSteps: allowedSteps(d.sale.status),
+    nextSteps: allowedSteps(d.sale.status, d.lot.type),
     buyerName:
       d.buyer.type === 'COMPANY' && d.buyer.companyName
         ? `${d.buyer.companyName} (zastopa ${d.buyer.fullName})`

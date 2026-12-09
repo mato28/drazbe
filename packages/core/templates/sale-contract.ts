@@ -106,3 +106,49 @@ export const SALE_CONTRACT_TEMPLATE: ContractTemplate = {
   footer:
     'Pogodbo je pripravila platforma Slobid {{generatedAt}} po predlogi različice {{templateVersion}}.',
 };
+
+const MOVABLE_TEXT = {
+  subject: [
+    'Prodajalec prodaja kupcu zgoraj opisani predmet prodaje, kupec pa ga kupuje po načelu »videno – kupljeno«. Prodajalec ne odgovarja za stvarne in pravne napake predmeta prodaje.',
+    'S prodajo v stečajnem postopku prenehajo zastavne pravice in druge pravice tretjih na predmetu prodaje, ki po zakonu prenehajo s prodajo.',
+  ],
+  handover: [
+    'Prodajalec izroči predmet prodaje kupcu po plačilu celotne kupnine, na kraju, kjer se predmet nahaja, v dogovorjenem terminu. Z izročitvijo preide na kupca lastninska pravica ter nevarnost za uničenje ali poškodovanje predmeta.',
+    'Stroške prevzema, prevoza in morebitnega prepisa (npr. registracije vozila) ter davke in druge dajatve v zvezi s prenosom plača kupec.',
+  ],
+};
+
+/**
+ * Sale contract for movables (vehicles, machines and equipment, stock, other): no land
+ * register and no sklep o izročitvi; ownership passes on handover after full payment.
+ */
+// LEGAL-REVIEW: movables sale contract text (handover, lien release, VAT on movables) — see docs/legal-review.md
+export const MOVABLE_SALE_CONTRACT_TEMPLATE: ContractTemplate = {
+  ...SALE_CONTRACT_TEMPLATE,
+  version: '2026-12-m1',
+  sections: SALE_CONTRACT_TEMPLATE.sections.map((section) => {
+    if (section.heading.startsWith('2. člen')) {
+      return {
+        heading: '2. člen – Predmet prodaje',
+        rows: [
+          ['Predmet prodaje', '{{lotTitle}}'],
+          ['Kategorija', '{{lotCategory}}'],
+          ['Podatki', '{{lotSpecs}}'],
+          ['Kraj', '{{lotPlace}}'],
+        ],
+        paragraphs: MOVABLE_TEXT.subject,
+      };
+    }
+    if (section.heading.startsWith('5. člen')) {
+      return {
+        heading: '5. člen – Izročitev in prenos lastninske pravice',
+        paragraphs: MOVABLE_TEXT.handover,
+      };
+    }
+    return section;
+  }),
+};
+
+/** The contract template for a lot's category. */
+export const saleContractTemplateFor = (lotType: string): ContractTemplate =>
+  lotType === 'REAL_ESTATE' ? SALE_CONTRACT_TEMPLATE : MOVABLE_SALE_CONTRACT_TEMPLATE;

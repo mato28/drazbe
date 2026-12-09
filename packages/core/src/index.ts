@@ -84,7 +84,12 @@ export {
   templatePlaceholders,
   TemplateError,
 } from './post-auction/contract';
-export { SALE_CONTRACT_TEMPLATE } from '../templates/sale-contract';
+export {
+  MOVABLE_SALE_CONTRACT_TEMPLATE,
+  SALE_CONTRACT_TEMPLATE,
+  saleContractTemplateFor,
+} from '../templates/sale-contract';
+export { lotSpecs } from './lots/specs';
 export * as saleService from './post-auction/sale';
 export { SALE_STEPS, SignatureRejectedError, type SaleStep } from './post-auction/sale';
 export * as refundService from './post-auction/refunds';

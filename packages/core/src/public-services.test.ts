@@ -353,3 +353,40 @@ describe('public list search, sort and design filters', () => {
     expect(await publicService.countPublicAuctions(h.ctx, q({ kraj, konec: '7dni' }))).toBe(2);
   });
 });
+
+describe('public list categories', () => {
+  it('filters by category; a real-estate kind never matches movables', async () => {
+    const kraj = town();
+    const make = async (lotOver: object) => {
+      const s = await setup(kraj, lotOver);
+      await auctionService.publishAuction(h.ctx, s.trustee, s.auction.id);
+      return s.auction.id;
+    };
+    const flat = await make({ propertyKind: 'OTHER' });
+    const truck = await make({
+      type: 'VEHICLE',
+      title: 'MAN TGX, 2019',
+      propertyKind: 'OTHER',
+      idZnak: null,
+      areaM2: null,
+      manufacturer: 'MAN',
+      manufactureYear: 2019,
+    });
+
+    const list = (over: Partial<PublicAuctionQuery>) =>
+      publicService.listPublicAuctions(h.ctx, q({ kraj, ...over }));
+    const ids = async (over: Partial<PublicAuctionQuery>) =>
+      (await list(over)).items.map((i) => i.id);
+
+    expect(await ids({ kategorija: 'VEHICLE' })).toEqual([truck]);
+    expect(await ids({ kategorija: 'REAL_ESTATE' })).toEqual([flat]);
+    expect(await ids({ vrsta: 'OTHER' })).toEqual([flat]);
+    expect(await ids({ kategorija: 'INVENTORY' })).toEqual([]);
+    expect((await list({ kategorija: 'VEHICLE' })).items[0]?.lotType).toBe('VEHICLE');
+    const detail = await publicService.getPublicAuction(h.ctx, truck);
+    expect(detail).toMatchObject({
+      lotType: 'VEHICLE',
+      lot: { manufacturer: 'MAN', manufactureYear: 2019 },
+    });
+  });
+});

@@ -20,6 +20,7 @@ import { auctions, documents, insolvencyCases, lots, trustees } from '../schema'
 type AuctionStatus = (typeof auctions.$inferSelect)['status'];
 type AuctionType = (typeof auctions.$inferSelect)['type'];
 type PropertyKind = (typeof lots.$inferSelect)['propertyKind'];
+type LotType = (typeof lots.$inferSelect)['type'];
 
 /** Phases the public can filter by (derived from status + registration deadline). */
 export type PublicListPhase = 'REGISTRATION_OPEN' | 'REGISTRATION_CLOSED' | 'LIVE';
@@ -30,6 +31,8 @@ export interface PublicAuctionFilter {
   now: Date;
   phase?: PublicListPhase | undefined;
   auctionType?: AuctionType | undefined;
+  lotType?: LotType | undefined;
+  /** Kind of real estate: implies the real-estate category. */
   propertyKind?: PropertyKind | undefined;
   municipality?: string | undefined;
   minPriceCents?: bigint | undefined;
@@ -79,7 +82,10 @@ function where(f: PublicAuctionFilter): SQL | undefined {
     isPublic(f.statuses),
     f.phase ? phaseCondition(f.phase, f.now) : undefined,
     f.auctionType ? eq(auctions.type, f.auctionType) : undefined,
-    f.propertyKind ? eq(lots.propertyKind, f.propertyKind) : undefined,
+    f.lotType ? eq(lots.type, f.lotType) : undefined,
+    f.propertyKind
+      ? and(eq(lots.type, 'REAL_ESTATE'), eq(lots.propertyKind, f.propertyKind))
+      : undefined,
     f.municipality ? eq(lots.municipality, f.municipality) : undefined,
     f.minPriceCents !== undefined ? gte(auctions.startingPriceCents, f.minPriceCents) : undefined,
     f.maxPriceCents !== undefined ? lte(auctions.startingPriceCents, f.maxPriceCents) : undefined,

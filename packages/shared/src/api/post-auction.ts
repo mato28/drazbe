@@ -10,6 +10,7 @@ export const SALE_STATUSES = [
   'TRANSFER_PROPOSED',
   'TRANSFER_ORDER_ISSUED',
   'REGISTERED',
+  'HANDED_OVER',
   'DEFAULTED',
 ] as const;
 export type SaleStatus = (typeof SALE_STATUSES)[number];
@@ -22,6 +23,7 @@ export const SALE_STATUS_LABEL: Record<SaleStatus, string> = {
   TRANSFER_PROPOSED: 'Predlog za izdajo sklepa o izročitvi',
   TRANSFER_ORDER_ISSUED: 'Sklep o izročitvi izdan',
   REGISTERED: 'Vpisano v zemljiško knjigo',
+  HANDED_OVER: 'Predmet izročen kupcu',
   DEFAULTED: 'Kupec ni izpolnil obveznosti',
 };
 
@@ -32,6 +34,7 @@ export const SALE_STEP_VALUES = [
   'TRANSFER_PROPOSED',
   'TRANSFER_ORDER_ISSUED',
   'REGISTERED',
+  'HANDED_OVER',
 ] as const;
 export type SaleStepValue = (typeof SALE_STEP_VALUES)[number];
 
@@ -41,6 +44,7 @@ export const SALE_STEP_ACTION_LABEL: Record<SaleStepValue, string> = {
   TRANSFER_PROPOSED: 'Sodišču predlagan sklep o izročitvi',
   TRANSFER_ORDER_ISSUED: 'Sodišče je izdalo sklep o izročitvi',
   REGISTERED: 'Kupec je vpisan v zemljiško knjigo',
+  HANDED_OVER: 'Predmet je izročen kupcu',
 };
 
 const days = z.coerce

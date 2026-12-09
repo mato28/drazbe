@@ -323,7 +323,8 @@ export default async function AuctionPage({
                             variant={
                               sale.sale.status === 'DEFAULTED'
                                 ? 'destructive'
-                                : sale.sale.status === 'REGISTERED'
+                                : sale.sale.status === 'REGISTERED' ||
+                                    sale.sale.status === 'HANDED_OVER'
                                   ? 'success'
                                   : 'secondary'
                             }
@@ -388,6 +389,9 @@ export default async function AuctionPage({
                           <Row label="Vpis v zemljiško knjigo">
                             {sale.sale.registrationRef} · {formatDateTime(sale.sale.registeredAt)}
                           </Row>
+                        )}
+                        {sale.sale.handedOverAt && (
+                          <Row label="Izročeno kupcu">{formatDateTime(sale.sale.handedOverAt)}</Row>
                         )}
                         {sale.sale.defaultReason && (
                           <Row label="Neizpolnitev">{sale.sale.defaultReason}</Row>

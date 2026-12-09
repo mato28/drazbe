@@ -4,6 +4,7 @@ import {
   fromWallTime,
   type AuctionStatus,
   type AuctionType,
+  type LotType,
   type PropertyKind,
   PUBLIC_PAGE_SIZE,
   type PublicAuctionQuery,
@@ -78,6 +79,9 @@ export interface PublicAuctionSummary {
   type: AuctionType;
   phase: PublicPhase;
   title: string;
+  /** Category of the lot (kategorija). */
+  lotType: LotType;
+  /** Only meaningful for real estate. */
   propertyKind: PropertyKind;
   municipality: string | null;
   areaM2: string | null;
@@ -112,6 +116,16 @@ export interface PublicAuctionDetail extends PublicAuctionSummary {
     encumbrancesText: string | null;
     appraisalValueCents: bigint | null;
     landUse: string | null;
+    manufacturer: string | null;
+    model: string | null;
+    manufactureYear: number | null;
+    mileageKm: number | null;
+    vin: string | null;
+    firstRegistration: string | null;
+    serialNumber: string | null;
+    quantity: string | null;
+    unit: string | null;
+    storageLocation: string | null;
   };
   case: { court: string; caseNumber: string; debtorName: string };
   trustee: { name: string; firmName: string | null };
@@ -171,6 +185,7 @@ function listFilter(query: PublicAuctionQuery, now: Date) {
     now,
     phase: query.stanje,
     auctionType: query.nacin,
+    lotType: query.kategorija,
     propertyKind: query.vrsta,
     municipality: query.kraj,
     minPriceCents: query.cenaOd,
@@ -221,6 +236,7 @@ export async function listPublicAuctions(
       type: auction.type,
       phase: publicPhase(auction, now),
       title: lot.title,
+      lotType: lot.type,
       propertyKind: lot.propertyKind,
       municipality: lot.municipality,
       areaM2: lot.areaM2,
@@ -260,6 +276,7 @@ export async function getPublicAuction(
     type: auction.type,
     phase: publicPhase(auction, ctx.clock.now()),
     title: lot.title,
+    lotType: lot.type,
     propertyKind: lot.propertyKind,
     municipality: lot.municipality,
     areaM2: lot.areaM2,
@@ -290,6 +307,16 @@ export async function getPublicAuction(
       encumbrancesText: lot.encumbrancesText,
       appraisalValueCents: lot.appraisalValueCents,
       landUse: lot.landUse,
+      manufacturer: lot.manufacturer,
+      model: lot.model,
+      manufactureYear: lot.manufactureYear,
+      mileageKm: lot.mileageKm,
+      vin: lot.vin,
+      firstRegistration: lot.firstRegistration,
+      serialNumber: lot.serialNumber,
+      quantity: lot.quantity,
+      unit: lot.unit,
+      storageLocation: lot.storageLocation,
     },
     // Deliberately no estate IBAN, tax ids or internal ids here.
     case: {

@@ -1,6 +1,7 @@
 import type { DocumentRow, Repositories, SaleRow, SaleStatus } from '@domik/db';
-import { formatCents, formatDateTime } from '@domik/shared';
-import { SALE_CONTRACT_TEMPLATE } from '../../templates/sale-contract';
+import { formatCents, formatDateTime, LOT_TYPE_LABEL, type LotType } from '@domik/shared';
+import { saleContractTemplateFor } from '../../templates/sale-contract';
+import { lotSpecs } from '../lots/specs';
 import { auditSnapshot } from '../audit';
 import { type Actor, type ServiceContext } from '../context';
 import { storeGeneratedDocument } from '../documents/service';
@@ -23,6 +24,7 @@ export const SALE_STEPS = [
   'TRANSFER_PROPOSED',
   'TRANSFER_ORDER_ISSUED',
   'REGISTERED',
+  'HANDED_OVER',
 ] as const;
 export type SaleStep = (typeof SALE_STEPS)[number];
 
@@ -34,6 +36,7 @@ const ORDER: SaleStatus[] = [
   'TRANSFER_PROPOSED',
   'TRANSFER_ORDER_ISSUED',
   'REGISTERED',
+  'HANDED_OVER',
 ];
 
 /** Name the buyer signs with: the natural person (for a company, its representative). */
@@ -146,6 +149,9 @@ export function contractValues(
       [s.lot.cadastralMunicipality, s.lot.parcelNumber].filter(Boolean).join(', parc. št. ') || '—',
     lotArea: s.lot.areaM2 ? `${s.lot.areaM2.replace('.', ',')} m²` : '—',
     lotEncumbrances: orDash(s.lot.encumbrancesText),
+    lotCategory: LOT_TYPE_LABEL[s.lot.type],
+    lotSpecs: orDash(lotSpecs(s.lot)),
+    lotPlace: orDash(s.lot.storageLocation ?? s.lot.municipality),
     price: formatCents(a.priceCents),
     deposit: formatCents(a.depositAppliedCents),
     downPaymentDue: formatCents(a.downPaymentDueCents),
@@ -156,7 +162,7 @@ export function contractValues(
     estateBank: s.case.estateBank,
     paymentReference: s.registration.paymentReference,
     generatedAt: formatTimestamp(generatedAt),
-    templateVersion: SALE_CONTRACT_TEMPLATE.version,
+    templateVersion: saleContractTemplateFor(s.lot.type).version,
   };
 }
 
@@ -210,8 +216,9 @@ export async function generateContract(
     downPaymentDays,
     priceDays,
   };
+  const template = saleContractTemplateFor(detail.lot.type);
   const content = fillContractTemplate(
-    SALE_CONTRACT_TEMPLATE,
+    template,
     contractValues({ ...detail, sale }, report.sha256, now),
   );
   const bytes = await ctx.pdf.render(content);
@@ -248,7 +255,7 @@ export async function generateContract(
         after: {
           documentId: row.id,
           sha256: row.sha256,
-          templateVersion: SALE_CONTRACT_TEMPLATE.version,
+          templateVersion: template.version,
           downPaymentCents: sale.downPaymentCents.toString(),
           downPaymentDays,
           priceDays,
@@ -552,21 +559,27 @@ const STEP_FIELDS: Record<SaleStep, { at: keyof SaleRow; ref?: keyof SaleRow }> 
   TRANSFER_PROPOSED: { at: 'transferProposedAt' },
   TRANSFER_ORDER_ISSUED: { at: 'transferOrderIssuedAt', ref: 'transferOrderRef' },
   REGISTERED: { at: 'registeredAt', ref: 'registrationRef' },
+  HANDED_OVER: { at: 'handedOverAt' },
 };
 
-/** Which steps may be recorded from `status` (paying the full price also covers the down payment). */
-export function allowedSteps(status: SaleStatus): SaleStep[] {
+/**
+ * Which steps may be recorded from `status` (paying the full price also covers the down payment).
+ * Real estate continues with the court's transfer order and the land register; a movable is
+ * simply handed over once the price is paid.
+ */
+// LEGAL-REVIEW: movables — ownership passes on handover after full payment (no sklep o izročitvi / ZK) — see docs/legal-review.md
+export function allowedSteps(status: SaleStatus, lotType: LotType = 'REAL_ESTATE'): SaleStep[] {
   switch (status) {
     case 'CONTRACT_SIGNED':
       return ['DOWN_PAYMENT_PAID', 'PRICE_PAID'];
     case 'DOWN_PAYMENT_PAID':
       return ['PRICE_PAID'];
     case 'PRICE_PAID':
-      return ['TRANSFER_PROPOSED'];
+      return lotType === 'REAL_ESTATE' ? ['TRANSFER_PROPOSED'] : ['HANDED_OVER'];
     case 'TRANSFER_PROPOSED':
-      return ['TRANSFER_ORDER_ISSUED'];
+      return lotType === 'REAL_ESTATE' ? ['TRANSFER_ORDER_ISSUED'] : [];
     case 'TRANSFER_ORDER_ISSUED':
-      return ['REGISTERED'];
+      return lotType === 'REAL_ESTATE' ? ['REGISTERED'] : [];
     default:
       return [];
   }
@@ -601,7 +614,7 @@ export async function recordSaleStep(
     detail.sale.id,
     `sale.${input.step.toLowerCase()}`,
     (s) => {
-      if (!allowedSteps(s.status).includes(input.step)) {
+      if (!allowedSteps(s.status, detail.lot.type).includes(input.step)) {
         throw new DomainError('CONFLICT', 'Ta korak v trenutnem stanju prodaje ni mogoč.');
       }
       if (s.contractSignedAt && at.getTime() < s.contractSignedAt.getTime() - 86_400_000) {
@@ -615,19 +628,25 @@ export async function recordSaleStep(
       ...(input.step === 'PRICE_PAID' && !s.downPaymentPaidAt ? { downPaymentPaidAt: at } : {}),
     }),
   );
-  if (input.step === 'REGISTERED' || input.step === 'TRANSFER_ORDER_ISSUED') {
+  if (
+    input.step === 'REGISTERED' ||
+    input.step === 'TRANSFER_ORDER_ISSUED' ||
+    input.step === 'HANDED_OVER'
+  ) {
     const user = await ctx.uow.repos.users.findById(detail.buyer.userId);
     if (user) {
       await ctx.uow.repos.notificationsOutbox.enqueue({
-        template: 'sale.reminder',
+        template: 'sale.progress',
         recipient: user.email,
         payload: {
           lotTitle: detail.lot.title,
-          task:
+          step:
             input.step === 'REGISTERED'
               ? `vpis lastninske pravice v zemljiško knjigo (${reference})`
-              : `sodišče je izdalo sklep o izročitvi (${reference})`,
-          deadline: formatDateTime(at),
+              : input.step === 'HANDED_OVER'
+                ? 'predmet prodaje vam je bil izročen'
+                : `sodišče je izdalo sklep o izročitvi (${reference})`,
+          at: formatDateTime(at),
           url: bidderAuctionUrl(ctx.appUrl, auctionId),
         },
         dedupeKey: `sale.${input.step.toLowerCase()}:${detail.sale.id}`,

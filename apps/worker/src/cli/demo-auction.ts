@@ -16,8 +16,51 @@ const kind = args[0] ?? 'asc';
 /** Ascending main-phase length in seconds (default 5 minutes). */
 const durationSec = Number(args[1] ?? 300);
 const KINDS = ['asc', 'desc', 'desc-switch', 'preemption'];
-if (!KINDS.includes(kind) || !Number.isInteger(durationSec) || durationSec < 10) {
-  console.error(`Usage: pnpm demo-auction <${KINDS.join('|')}> [ascending seconds >= 10]`);
+/** Optional category of the demo lot (default: an apartment). */
+const CATEGORIES = {
+  stanovanje: { type: 'REAL_ESTATE', propertyKind: 'APARTMENT', municipality: 'Ljubljana' },
+  vozilo: {
+    type: 'VEHICLE',
+    propertyKind: 'OTHER',
+    municipality: 'Celje',
+    manufacturer: 'MAN',
+    model: 'TGX 18.500',
+    manufactureYear: 2019,
+    mileageKm: 412_000,
+    vin: 'WMA06XZZ1KM123456',
+    firstRegistration: '2019-04-02',
+  },
+  stroji: {
+    type: 'EQUIPMENT',
+    propertyKind: 'OTHER',
+    municipality: 'Kranj',
+    manufacturer: 'DMG Mori',
+    model: 'CTX 310',
+    manufactureYear: 2016,
+    serialNumber: 'CTX-310-04471',
+    quantity: '1',
+    unit: 'kos',
+  },
+  zaloga: {
+    type: 'INVENTORY',
+    propertyKind: 'OTHER',
+    municipality: 'Maribor',
+    quantity: '120',
+    unit: 'paleta',
+    storageLocation: 'Skladišče Tezno, Maribor',
+  },
+  drugo: { type: 'OTHER', propertyKind: 'OTHER', municipality: 'Ljubljana' },
+} as const;
+const category = args[2] ?? 'stanovanje';
+if (
+  !KINDS.includes(kind) ||
+  !Number.isInteger(durationSec) ||
+  durationSec < 10 ||
+  !(category in CATEGORIES)
+) {
+  console.error(
+    `Usage: pnpm demo-auction <${KINDS.join('|')}> [ascending seconds >= 10] [${Object.keys(CATEGORIES).join('|')}]`,
+  );
   process.exit(2);
 }
 if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DEMO_DATA !== 'true') {
@@ -61,9 +104,7 @@ try {
   }[kind];
   const lot = await repos.lots.create({
     caseId: insolvencyCase.id,
-    type: 'REAL_ESTATE',
-    propertyKind: 'APARTMENT',
-    municipality: 'Ljubljana',
+    ...CATEGORIES[category as keyof typeof CATEGORIES],
     title: `Demo dražba (${label ?? kind}) ${new Date(now).toISOString().slice(11, 19)}`,
     description: 'Testna dražba za preizkus draženja v živo.',
     appraisalValueCents: 15_000_000n,
@@ -112,9 +153,7 @@ try {
     });
   }
   console.log(`Auction ${auction.id} (${kind}) starts at ${startsAt.toISOString()}`);
-  console.log(
-    `Live page: ${process.env.APP_URL ?? 'http://localhost:3000'}/drazbe/${auction.id}`,
-  );
+  console.log(`Live page: ${process.env.APP_URL ?? 'http://localhost:3000'}/drazbe/${auction.id}`);
   if (descending) {
     console.log(`Competing bidder (Dražitelj 1): node dist/cli/demo-bot.js ${auction.id} --step 2`);
   }

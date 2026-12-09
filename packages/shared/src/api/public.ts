@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { AUCTION_TYPES } from './auctions';
-import { PROPERTY_KINDS } from './lots';
+import { lotTypeFromSlug, PROPERTY_KINDS } from './lots';
 
 /** What a visitor sees instead of the internal auction status. */
 export const PUBLIC_PHASES = [
@@ -61,6 +61,13 @@ const wholeNumber = z
  * so hand-edited and stale links still work.
  */
 export const publicAuctionQuerySchema = z.object({
+  /** Category slug (`vozila`, …), parsed to a LotType. */
+  kategorija: z
+    .string()
+    .transform((v) => lotTypeFromSlug(v.trim()))
+    .optional()
+    .catch(undefined),
+  /** Kind of real estate; only applies to real estate. */
   vrsta: z.enum(PROPERTY_KINDS).optional().catch(undefined),
   kraj: z.string().trim().min(1).max(100).optional().catch(undefined),
   nacin: z.enum(AUCTION_TYPES).optional().catch(undefined),

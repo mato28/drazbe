@@ -58,7 +58,7 @@ export async function createLot(
   await requireOwnCase(ctx.uow.repos, trustee, caseId);
 
   return ctx.uow.transaction(async (repos) => {
-    const row = await repos.lots.create({ caseId, type: 'REAL_ESTATE', ...input });
+    const row = await repos.lots.create({ caseId, ...input });
     await repos.auditLog.append({
       actorId: actor.userId,
       entity: 'lot',

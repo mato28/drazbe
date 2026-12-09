@@ -126,6 +126,7 @@ export const caseInput = (over: Partial<CaseInput> = {}): CaseInput => ({
 });
 
 export const lotInput = (over: Partial<LotInput> = {}): LotInput => ({
+  type: 'REAL_ESTATE',
   title: 'Dvosobno stanovanje',
   propertyKind: 'APARTMENT',
   municipality: 'Ljubljana',
@@ -141,6 +142,16 @@ export const lotInput = (over: Partial<LotInput> = {}): LotInput => ({
   appraisalValueCents: 18_500_000n,
   landUse: null,
   isAgricultural: false,
+  manufacturer: null,
+  model: null,
+  manufactureYear: null,
+  mileageKm: null,
+  vin: null,
+  firstRegistration: null,
+  serialNumber: null,
+  quantity: null,
+  unit: null,
+  storageLocation: null,
   ...over,
 });
 

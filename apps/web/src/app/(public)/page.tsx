@@ -1,4 +1,5 @@
 import { publicService } from '@domik/core';
+import { LOT_CATEGORY_LABEL, LOT_TYPE_SLUG, LOT_TYPES } from '@domik/shared';
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -48,8 +49,16 @@ const FAQ = [
 const sectionGap = 'mt-[clamp(80px,10vw,128px)]';
 
 export default async function HomePage() {
-  // Real estate is the only category so far; the design shows the next four per category.
-  const list = await publicService.listPublicAuctions(serviceContext(), { stran: 1 }, 4);
+  // The design shows the next four auctions per category; empty categories are left out.
+  const ctx = serviceContext();
+  const rows = (
+    await Promise.all(
+      LOT_TYPES.map(async (t) => ({
+        type: t,
+        items: (await publicService.listPublicAuctions(ctx, { stran: 1, kategorija: t }, 4)).items,
+      })),
+    )
+  ).filter((r) => r.items.length > 0);
   const now = new Date();
 
   return (
@@ -92,28 +101,28 @@ export default async function HomePage() {
       </section>
 
       <main className="wrap pb-[clamp(80px,10vw,128px)]">
-        {list.items.length > 0 && (
-          <section className="mt-[clamp(56px,7vw,88px)]">
+        {rows.map((row) => (
+          <section key={row.type} className="mt-[clamp(56px,7vw,88px)]">
             <div className="mb-5 flex items-center justify-between gap-4">
               <h2 className="text-[clamp(24px,3vw,32px)] font-bold tracking-[-0.8px]">
-                Nepremičnine
+                {LOT_CATEGORY_LABEL[row.type]}
               </h2>
               <Link
-                href="/drazbe"
+                href={`/drazbe?kategorija=${LOT_TYPE_SLUG[row.type]}`}
                 className="rounded-md border border-border bg-card px-3.5 py-2.5 text-sm font-semibold whitespace-nowrap hover:border-input"
               >
                 Poglej vse →
               </Link>
             </div>
             <ul className="flex snap-x snap-mandatory [scrollbar-width:none] gap-4 overflow-x-auto p-0.5">
-              {list.items.map((a) => (
+              {row.items.map((a) => (
                 <li key={a.id} className="min-w-[264px] flex-[0_0_calc((100%-48px)/4)] snap-start">
                   <AuctionCard auction={a} now={now} />
                 </li>
               ))}
             </ul>
           </section>
-        )}
+        ))}
 
         <section id="kako" className={cn(sectionGap, 'scroll-mt-24')}>
           <p className="text-sm font-semibold text-link">Kako deluje</p>

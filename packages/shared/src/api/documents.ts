@@ -23,6 +23,12 @@ export const LOT_DOCUMENT_KIND_LABEL: Record<LotDocumentKind, string> = {
   OTHER: 'Drugo',
 };
 
+/** Document kinds offered for a lot of a category (land-register papers only for real estate). */
+export const lotDocumentKindsFor = (lotType: string): readonly LotDocumentKind[] =>
+  lotType === 'REAL_ESTATE'
+    ? LOT_DOCUMENT_KINDS
+    : LOT_DOCUMENT_KINDS.filter((k) => ['APPRAISAL_REPORT', 'PHOTO', 'OTHER'].includes(k));
+
 export const MAX_DOCUMENT_BYTES = 25 * 1024 * 1024;
 
 export const documentDtoSchema = z.object({

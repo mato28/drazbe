@@ -1,5 +1,5 @@
 import { auctionService, lotService, OPEN_STATUSES } from '@domik/core';
-import { AUCTION_TYPE_LABEL, LOT_DOCUMENT_KIND_LABEL, LOT_DOCUMENT_KINDS } from '@domik/shared';
+import { AUCTION_TYPE_LABEL, LOT_DOCUMENT_KIND_LABEL, lotDocumentKindsFor } from '@domik/shared';
 import { Plus } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -91,7 +91,10 @@ export default async function LotPage({ params }: { params: Promise<{ lotId: str
         <FormCard n={photos.length > 0 ? 3 : 2} title="Dokumenti">
           <DocumentManager
             uploadUrl={`/api/lots/${lot.id}/documents`}
-            kinds={LOT_DOCUMENT_KINDS.map((k) => ({ value: k, label: LOT_DOCUMENT_KIND_LABEL[k] }))}
+            kinds={lotDocumentKindsFor(lot.type).map((k) => ({
+              value: k,
+              label: LOT_DOCUMENT_KIND_LABEL[k],
+            }))}
             documents={documents.map(toDocumentDto)}
             locked={locked}
             note="Dokumenti in fotografije bodo z objavo dražbe javno dostopni. Ne nalagajte dokumentov z osebnimi podatki, ki niso namenjeni objavi."

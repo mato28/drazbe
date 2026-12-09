@@ -192,6 +192,7 @@ Try it in two browsers (after `pnpm db:seed`, with `pnpm dev` running):
 ```sh
 pnpm demo-auction asc 180     # starts in ~1 min, both seed bidders already approved
 pnpm demo-auction desc        # also: desc-switch, preemption
+pnpm demo-auction asc 3600 vozilo   # lot category: stanovanje (default), vozilo, stroji, zaloga, drugo
 ```
 
 Log in as `drazitelj1@domik.local` in one browser and `drazitelj2@domik.local` in another

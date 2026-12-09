@@ -1,7 +1,16 @@
-import { PROPERTY_KIND_LABEL, PUBLIC_PHASE_LABEL, type PublicAuctionQuery } from '@domik/shared';
+import {
+  LOT_CATEGORY_LABEL,
+  LOT_TYPE_SLUG,
+  lotTypeFromSlug,
+  PROPERTY_KIND_LABEL,
+  PUBLIC_PHASE_LABEL,
+  type PublicAuctionQuery,
+} from '@domik/shared';
 
 /** Filter values as they appear in the URL (all strings; euros, not cents). */
 export interface FilterValues {
+  /** Category slug, e.g. "vozila". */
+  kategorija?: string | undefined;
   vrsta?: string | undefined;
   kraj?: string | undefined;
   stanje?: string | undefined;
@@ -18,6 +27,7 @@ export interface FilterValues {
 
 export const FILTER_KEYS = [
   'q',
+  'kategorija',
   'vrsta',
   'povrsinaOd',
   'povrsinaDo',
@@ -34,6 +44,7 @@ export const FILTER_KEYS = [
 export function toFilterValues(q: PublicAuctionQuery): FilterValues {
   const euros = (c: bigint | undefined) => (c === undefined ? undefined : (c / 100n).toString());
   return {
+    kategorija: q.kategorija && LOT_TYPE_SLUG[q.kategorija],
     vrsta: q.vrsta,
     kraj: q.kraj,
     stanje: q.stanje,
@@ -64,6 +75,24 @@ export function filtersHref(v: FilterValues): string {
   return qs ? `/drazbe?${qs}` : '/drazbe';
 }
 
+/** Real-estate filters (kind, area) only apply while that category is chosen. */
+export const REAL_ESTATE_SLUG = LOT_TYPE_SLUG.REAL_ESTATE;
+
+/** Values after changing one filter; leaving real estate drops its kind and area filters. */
+export function withFilter(
+  v: FilterValues,
+  key: keyof FilterValues,
+  value: string | undefined,
+): FilterValues {
+  const next = { ...v, [key]: value };
+  if (key === 'kategorija' && value !== REAL_ESTATE_SLUG) {
+    next.vrsta = undefined;
+    next.povrsinaOd = undefined;
+    next.povrsinaDo = undefined;
+  }
+  return next;
+}
+
 export const END_WINDOW_LABEL: Record<string, string> = { danes: 'Danes', '7dni': 'V 7 dneh' };
 
 const thousands = (euros: string) => euros.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -76,6 +105,13 @@ export function activeChips(v: FilterValues): { key: string; label: string; href
     for (const k of keys) next[k] = undefined;
     return filtersHref(next);
   };
+  const category = v.kategorija ? lotTypeFromSlug(v.kategorija) : undefined;
+  if (category)
+    chips.push({
+      key: 'kategorija',
+      label: LOT_CATEGORY_LABEL[category],
+      href: filtersHref(withFilter(v, 'kategorija', undefined)),
+    });
   if (v.vrsta)
     chips.push({
       key: 'vrsta',

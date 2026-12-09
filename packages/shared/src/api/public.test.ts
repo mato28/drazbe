@@ -67,6 +67,11 @@ describe('publicAuctionQuerySchema', () => {
     ).toEqual({ stran: 1 });
   });
 
+  it('parses the category slug and ignores unknown ones', () => {
+    expect(publicAuctionQuerySchema.parse({ kategorija: 'vozila' }).kategorija).toBe('VEHICLE');
+    expect(publicAuctionQuerySchema.parse({ kategorija: 'avioni' }).kategorija).toBeUndefined();
+  });
+
   it('never lets DRAFT (or finished phases) through the status filter', () => {
     for (const stanje of ['DRAFT', 'ENDED', 'CANCELLED', 'PUBLISHED']) {
       expect(publicAuctionQuerySchema.parse({ stanje }).stanje).toBeUndefined();

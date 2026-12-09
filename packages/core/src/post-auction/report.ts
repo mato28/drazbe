@@ -3,6 +3,7 @@ import type {
   BidAttemptWithPseudonym,
   BidWithPseudonym,
   DocumentRow,
+  LotRow,
 } from '@domik/db';
 import {
   AUCTION_STATUS_LABEL,
@@ -10,7 +11,9 @@ import {
   BID_KIND_LABEL,
   formatCents,
   formatDateTime,
+  LOT_TYPE_LABEL,
 } from '@domik/shared';
+import { lotSpecs } from '../lots/specs';
 import { configOf } from '../auctions/service';
 import { type X509Certificate } from 'node:crypto';
 import { verifyAuction, type AuctionVerification } from '../bidding/verify';
@@ -40,14 +43,19 @@ export interface ReportParticipant {
 
 export interface AuctionReportData {
   auction: Awaited<ReturnType<ServiceContext['uow']['repos']['auctions']['findById']>> & {};
-  lot: {
-    title: string;
-    address: string | null;
-    idZnak: string | null;
-    cadastralMunicipality: string | null;
-    parcelNumber: string | null;
-    areaM2: string | null;
-  };
+  lot: Pick<
+    LotRow,
+    | 'type'
+    | 'title'
+    | 'address'
+    | 'idZnak'
+    | 'cadastralMunicipality'
+    | 'parcelNumber'
+    | 'areaM2'
+    | 'municipality'
+    | 'storageLocation'
+  > &
+    Parameters<typeof lotSpecs>[0];
   case: { court: string; caseNumber: string; debtorName: string };
   trusteeName: string;
   participants: ReportParticipant[];
@@ -189,14 +197,22 @@ export function buildAuctionReport(d: AuctionReportData, withIdentities: boolean
     },
     {
       heading: 'Predmet prodaje',
-      rows: [
-        ['Naziv', d.lot.title],
-        ['Naslov', d.lot.address ?? '—'],
-        ['ID znak', d.lot.idZnak ?? '—'],
-        ['Katastrska občina', d.lot.cadastralMunicipality ?? '—'],
-        ['Parcela', d.lot.parcelNumber ?? '—'],
-        ['Površina', d.lot.areaM2 ? `${d.lot.areaM2.replace('.', ',')} m²` : '—'],
-      ],
+      rows:
+        d.lot.type === 'REAL_ESTATE'
+          ? [
+              ['Naziv', d.lot.title],
+              ['Naslov', d.lot.address ?? '—'],
+              ['ID znak', d.lot.idZnak ?? '—'],
+              ['Katastrska občina', d.lot.cadastralMunicipality ?? '—'],
+              ['Parcela', d.lot.parcelNumber ?? '—'],
+              ['Površina', d.lot.areaM2 ? `${d.lot.areaM2.replace('.', ',')} m²` : '—'],
+            ]
+          : [
+              ['Naziv', d.lot.title],
+              ['Kategorija', LOT_TYPE_LABEL[d.lot.type]],
+              ['Podatki', lotSpecs(d.lot) || '—'],
+              ['Kraj', d.lot.storageLocation ?? d.lot.municipality ?? '—'],
+            ],
     },
     {
       heading: 'Pogoji dražbe',
