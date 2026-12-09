@@ -67,6 +67,9 @@ export function LoginForm({ next }: { next: string | null }) {
             required
           />
         </div>
+        <Link href="/pozabljeno-geslo" className="-mt-1.5 w-fit text-sm font-semibold inline-link">
+          Pozabljeno geslo?
+        </Link>
         <FormError message={error} />
       </Panel>
       <Button type="submit" size="lg" disabled={pending} className="h-[56px] w-full text-base">

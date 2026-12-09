@@ -38,6 +38,8 @@ function createAuth() {
       requireEmailVerification: true,
       minPasswordLength: 10,
       maxPasswordLength: 128,
+      // A reset password signs out every other session of the account.
+      revokeSessionsOnPasswordReset: true,
     },
     emailVerification: {
       sendOnSignIn: true,
