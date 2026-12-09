@@ -96,11 +96,11 @@ export function RefundPanel({ auctionId, rows }: { auctionId: string; rows: Depo
 
   return (
     <div className="grid gap-3">
-      <ul className="divide-y rounded-lg border">
+      <ul className="divide-y divide-divider">
         {rows.map((r) => (
           <li
             key={r.registrationId}
-            className="grid gap-2 px-4 py-3 text-sm sm:grid-cols-[auto_1fr_auto] sm:items-center"
+            className="grid gap-2 py-3 text-[15px] first:pt-1 sm:grid-cols-[auto_1fr_auto] sm:items-center"
           >
             <span className="flex items-center gap-2">
               {r.depositStatus === 'REFUND_PENDING' && (
@@ -119,7 +119,7 @@ export function RefundPanel({ auctionId, rows }: { auctionId: string; rows: Depo
               )}
               <span>
                 <span className="font-medium">{r.name}</span>{' '}
-                <span className="text-muted-foreground">({r.pseudonym})</span>
+                <span className="text-subtle">({r.pseudonym})</span>
               </span>
             </span>
             <span>
@@ -150,7 +150,7 @@ export function RefundPanel({ auctionId, rows }: { auctionId: string; rows: Depo
       </ul>
 
       {pending.length > 0 && (
-        <form onSubmit={onOrder} className="flex flex-wrap items-end gap-2 rounded-lg border p-4">
+        <form onSubmit={onOrder} className="flex flex-wrap items-end gap-2 rounded-lg bg-page p-4">
           <div className="grid gap-1.5">
             <label htmlFor="executionDate" className="text-sm font-medium">
               Datum izvršitve
@@ -162,7 +162,7 @@ export function RefundPanel({ auctionId, rows }: { auctionId: string; rows: Depo
               ? 'Pripravljam …'
               : `Pripravi nalog SEPA za vračila (${String(ready.length)})`}
           </Button>
-          <p className="w-full text-xs text-muted-foreground">
+          <p className="w-full text-[13px] text-subtle">
             Datoteka pain.001 (XML) z bremenitvijo računa stečajne mase. Naložite jo v spletno
             banko; ko banka izvede plačila, vračila označite spodaj.
           </p>
