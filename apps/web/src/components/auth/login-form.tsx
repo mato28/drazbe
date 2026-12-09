@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type SubmitEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PageTitle, Panel } from '@/components/ui/panel';
 import { DASHBOARD_PATH } from '@/lib/areas';
 import { authClient, authErrorMessage } from '@/lib/auth-client';
 import { textField } from '@/lib/form';
@@ -43,39 +43,41 @@ export function LoginForm({ next }: { next: string | null }) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-xl">Prijava</CardTitle>
-        <CardDescription>Prijavite se s svojim e-poštnim naslovom in geslom.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4">
-          <div className="grid gap-2">
-            <Label htmlFor="email">E-poštni naslov</Label>
-            <Input id="email" name="email" type="email" autoComplete="email" required />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="password">Geslo</Label>
-            <Input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-            />
-          </div>
-          <FormError message={error} />
-          <Button type="submit" disabled={pending}>
-            {pending ? 'Prijavljanje …' : 'Prijava'}
-          </Button>
-          <p className="text-center text-sm text-muted-foreground">
-            Še nimate računa?{' '}
-            <Link href="/registracija" className="text-foreground underline underline-offset-4">
-              Registracija dražitelja
-            </Link>
-          </p>
-        </form>
-      </CardContent>
-    </Card>
+    <form onSubmit={(e) => void onSubmit(e)} className="flex flex-col gap-6">
+      <PageTitle>Prijava</PageTitle>
+      <Panel>
+        <div className="grid gap-1.5">
+          <Label htmlFor="email">E-pošta</Label>
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            placeholder="ime@primer.si"
+            required
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="password">Geslo</Label>
+          <Input
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+          />
+        </div>
+        <FormError message={error} />
+      </Panel>
+      <Button type="submit" size="lg" disabled={pending} className="h-[56px] w-full text-base">
+        {pending ? 'Prijavljanje …' : 'Prijava'}
+      </Button>
+      <p className="text-center text-[15px] text-subtle">
+        Nimate računa?{' '}
+        <Link href="/registracija" className="font-semibold text-link">
+          Odprite račun
+        </Link>
+      </p>
+    </form>
   );
 }
