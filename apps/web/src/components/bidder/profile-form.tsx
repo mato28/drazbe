@@ -21,15 +21,18 @@ export function ProfileForm({
   initial,
   defaultName,
   defaultPhone,
+  defaultType,
   locked,
 }: {
   initial: BidderProfileDto | null;
   defaultName: string;
   defaultPhone: string;
+  /** Bidder type chosen at sign-up ("Kupujem kot"), used until a profile exists. */
+  defaultType?: BidderType | null;
   locked: boolean;
 }) {
   const router = useRouter();
-  const [type, setType] = useState<BidderType>(initial?.type ?? 'PERSON');
+  const [type, setType] = useState<BidderType>(initial?.type ?? defaultType ?? 'PERSON');
   const [isRepresentative, setIsRepresentative] = useState(
     initial?.actsAsLegalRepresentative ?? true,
   );

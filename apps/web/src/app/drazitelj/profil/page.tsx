@@ -1,7 +1,9 @@
 import { bidderService } from '@domik/core';
 import { BIDDER_DOCUMENT_KINDS, DOCUMENT_KIND_LABEL } from '@domik/shared';
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import { ProfileForm } from '@/components/bidder/profile-form';
+import { parseSignupBidderType, SIGNUP_BIDDER_TYPE_COOKIE } from '@/lib/signup-intent';
 import { DocumentManager } from '@/components/documents/document-manager';
 import { IdentityBadge } from '@/components/status-badges';
 import { PageHeader, Section } from '@/components/trustee/page-header';
@@ -47,6 +49,7 @@ export default async function BidderProfilePage() {
         initial={o.profile ? toBidderProfileDto(o.profile, o.phone) : null}
         defaultName={user.name}
         defaultPhone={o.phone ?? ''}
+        defaultType={parseSignupBidderType((await cookies()).get(SIGNUP_BIDDER_TYPE_COOKIE)?.value)}
         locked={locked}
       />
 

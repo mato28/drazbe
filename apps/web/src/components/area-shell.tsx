@@ -54,9 +54,7 @@ function BidderShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh num">
       <SiteHeader />
-      <main className="mx-auto max-w-[1120px] px-[clamp(16px,4vw,40px)] pt-10 pb-24">
-        {children}
-      </main>
+      <main className="wrap pt-10 pb-24 [--wrap:1120px]">{children}</main>
     </div>
   );
 }

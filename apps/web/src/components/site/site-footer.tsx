@@ -4,7 +4,7 @@ import { COMPANY_NAME, LEGAL_NAV } from '@/lib/site';
 export function SiteFooter() {
   return (
     <footer className="mt-[clamp(80px,10vw,128px)] border-t border-border bg-card">
-      <div className="mx-auto flex max-w-[1280px] flex-wrap justify-between gap-4 px-[clamp(16px,4vw,40px)] py-8 text-sm text-subtle">
+      <div className="wrap flex flex-wrap justify-between gap-4 py-8 text-sm text-subtle">
         <span>
           © {new Date().getFullYear()} {COMPANY_NAME}
         </span>

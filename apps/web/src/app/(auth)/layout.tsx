@@ -8,7 +8,7 @@ export default function AuthLayout({ children }: Readonly<{ children: ReactNode 
   return (
     <div className="min-h-dvh num">
       <SiteHeader />
-      <main className="mx-auto flex max-w-[520px] flex-col gap-6 px-[clamp(16px,4vw,24px)] pt-12 pb-24">
+      <main className="wrap flex flex-col gap-6 pt-12 pb-24 [--wrap:520px] wrap-narrow">
         {children}
       </main>
     </div>

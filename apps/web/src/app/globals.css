@@ -96,10 +96,27 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Inline text links in body copy. */
+/* Inline text links in body copy (underlined, as in the design). */
 @utility text-link {
   color: var(--color-link);
+  text-decoration-line: underline;
+  text-underline-offset: 2px;
   &:hover {
     color: var(--color-link-hover);
   }
+}
+
+/*
+ * Page containers. The design's max-widths are content widths (padding comes on top), with a
+ * responsive gutter of clamp(16px, 4vw, 40px).
+ */
+@utility wrap {
+  --gutter: clamp(16px, 4vw, 40px);
+  margin-inline: auto;
+  width: 100%;
+  max-width: calc(var(--wrap, 1280px) + 2 * var(--gutter));
+  padding-inline: var(--gutter);
+}
+@utility wrap-narrow {
+  --gutter: clamp(16px, 4vw, 24px);
 }
