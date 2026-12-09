@@ -22,10 +22,20 @@ export interface OutgoingEmail {
   subject: string;
   text: string;
   html: string;
+  /** Stable per outbox message: a provider that supports it sends a retried email only once. */
+  idempotencyKey: string;
 }
 
 export interface Mailer {
   send(email: OutgoingEmail): Promise<void>;
+}
+
+/**
+ * Thrown by a Mailer when retrying cannot help (rejected address, invalid API key, unverified
+ * sender domain): the message is failed at once instead of being retried.
+ */
+export class PermanentEmailError extends Error {
+  override readonly name = 'PermanentEmailError';
 }
 
 export interface ProcessOutboxOptions {
@@ -72,11 +82,11 @@ export async function processOutboxBatch({
     }
 
     try {
-      await mailer.send({ to: msg.recipient, ...rendered });
+      await mailer.send({ to: msg.recipient, ...rendered, idempotencyKey: msg.id });
       await outbox.markSent(msg.id, clock.now());
       result.sent += 1;
     } catch (e) {
-      if (msg.attempts >= maxAttempts) {
+      if (e instanceof PermanentEmailError || msg.attempts >= maxAttempts) {
         await outbox.markFailed(msg.id, errorMessage(e), null);
         result.failed += 1;
       } else {

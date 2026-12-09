@@ -21,8 +21,15 @@ export const serverConfigSchema = z.object({
   S3_SECRET_ACCESS_KEY: z.string().min(1),
   S3_FORCE_PATH_STYLE: z.stringbool().default(false),
 
-  SMTP_HOST: z.string().min(1),
-  SMTP_PORT: z.coerce.number().int().positive(),
+  /**
+   * How the worker sends email: `smtp` (Mailpit locally, or any SMTP server) or `resend`
+   * (Resend HTTP API; the MAIL_FROM domain must be verified in Resend).
+   */
+  EMAIL_PROVIDER: z.enum(['smtp', 'resend']).default('smtp'),
+  RESEND_API_KEY: z.string().min(1).optional(),
+  /** Required when EMAIL_PROVIDER=smtp. */
+  SMTP_HOST: z.string().min(1).optional(),
+  SMTP_PORT: z.coerce.number().int().positive().optional(),
   SMTP_SECURE: z.stringbool().default(false),
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
@@ -68,7 +75,18 @@ export const workerConfigSchema = serverConfigSchema
   .refine((c) => c.NODE_ENV !== 'production' || c.TSA_PROVIDER !== 'none', {
     message: 'TSA_PROVIDER must be set in production: bids need trusted time-stamps',
     path: ['TSA_PROVIDER'],
-  });
+  })
+  .refine((c) => c.EMAIL_PROVIDER !== 'resend' || c.RESEND_API_KEY !== undefined, {
+    message: 'RESEND_API_KEY is required when EMAIL_PROVIDER=resend',
+    path: ['RESEND_API_KEY'],
+  })
+  .refine(
+    (c) => c.EMAIL_PROVIDER !== 'smtp' || (c.SMTP_HOST !== undefined && c.SMTP_PORT !== undefined),
+    {
+      message: 'SMTP_HOST and SMTP_PORT are required when EMAIL_PROVIDER=smtp',
+      path: ['SMTP_HOST'],
+    },
+  );
 
 export type ServerConfig = z.infer<typeof serverConfigSchema>;
 export type WorkerConfig = z.infer<typeof workerConfigSchema>;

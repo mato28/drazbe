@@ -19,7 +19,7 @@ import { loadWorkerConfig } from '@domik/shared/config';
 import { startHeartbeat } from './heartbeat';
 import { startAuctionClockLoop } from './auction-clock-loop';
 import { createLogger } from './logger';
-import { createSmtpMailer } from './mailer';
+import { createMailer } from './mailer';
 import { startOutboxLoop } from './outbox-loop';
 import { startPostAuctionLoop } from './post-auction-loop';
 import { startTimestampLoop } from './timestamp-loop';
@@ -33,7 +33,7 @@ logger.info(
 );
 
 const dbHandle = createDb(config.DATABASE_URL, { max: 5 });
-const mailer = createSmtpMailer(config);
+const mailer = createMailer(config);
 
 const stopHeartbeat = startHeartbeat({
   intervalMs: config.WORKER_HEARTBEAT_INTERVAL_MS,
@@ -49,7 +49,13 @@ const stopOutbox = await startOutboxLoop({
   pollIntervalMs: config.WORKER_OUTBOX_POLL_INTERVAL_MS,
   subscribe: (onWake) => dbHandle.listen('notifications_outbox', onWake),
 });
-logger.info('outbox delivery started');
+logger.info(
+  `outbox delivery started (email via ${
+    config.EMAIL_PROVIDER === 'resend'
+      ? 'Resend API'
+      : `SMTP ${config.SMTP_HOST ?? ''}:${String(config.SMTP_PORT ?? '')}`
+  })`,
+);
 
 const appUrl = config.APP_URL.replace(/\/$/, '');
 const clockCtx = { uow: createUnitOfWork(dbHandle.db), clock: systemClock, appUrl };

@@ -4,6 +4,7 @@ import {
   type Mailer,
   type OutboxMessage,
   type OutboxPort,
+  PermanentEmailError,
   processOutboxBatch,
   retryDelayMs,
 } from './outbox-processor';
@@ -37,6 +38,20 @@ describe('processOutboxBatch', () => {
     expect(send.mock.calls[0]?.[0].to).toBe('a@test.local');
     expect(send.mock.calls[0]?.[0].subject).toContain('Potrditev');
     expect(outbox.markSent).toHaveBeenCalledWith('a', clock.now());
+    // The outbox id is the idempotency key, so a retried send is delivered only once.
+    expect(send.mock.calls.map((c) => c[0].idempotencyKey)).toEqual(['a', 'b']);
+  });
+
+  it('fails at once, without retrying, when the mailer says retrying cannot help', async () => {
+    const outbox = fakeOutbox([otp('a', 1)]);
+    const mailer: Mailer = {
+      send: vi.fn().mockRejectedValue(new PermanentEmailError('403 domain not verified')),
+    };
+
+    const res = await processOutboxBatch({ outbox, mailer, clock });
+
+    expect(res).toEqual({ sent: 0, retried: 0, failed: 1 });
+    expect(outbox.markFailed).toHaveBeenCalledWith('a', '403 domain not verified', null);
   });
 
   it('schedules a retry with backoff when sending fails', async () => {

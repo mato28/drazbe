@@ -82,12 +82,16 @@ Run a task for a single package with a filter, e.g. `pnpm --filter @domik/core t
 | RustFS S3  | http://localhost:9000 (console :9001)           | `domik` / `domik-s3-secret` |
 | Mailpit    | SMTP `localhost:1025`, UI http://localhost:8025 | –                           |
 
+Email goes through `EMAIL_PROVIDER`: `smtp` (default, Mailpit locally) or `resend` (Resend HTTP
+API: set `RESEND_API_KEY` and a `MAIL_FROM` on a domain verified in Resend). The outbox id is sent
+as Resend's idempotency key, so a retried email is not delivered twice.
+
 ## Public site
 
 | Path                                                           | What                                                                                                                                                  |
 | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/`                                                            | Homepage with the next auctions                                                                                                                       |
-| `/drazbe`                                                      | List of announced / running auctions. Filters via query string: `vrsta` (property kind), `kraj`, `stanje`, `nacin`, `cenaOd`, `cenaDo` (EUR), `stran` |
+| `/drazbe`                                                      | List of announced / running auctions. Filters via query string: `q`, `vrsta` (property kind), `kraj`, `stanje`, `nacin`, `cenaOd`, `cenaDo` (EUR), `povrsinaOd`, `povrsinaDo` (m²), `podCenitvijo`, `konec`, `razvrsti`, `stran` |
 | `/drazbe/:id`                                                  | Auction detail: photos, data, documents, prices, dates, countdown, rules, case + trustee                                                              |
 | `/kako-deluje`, `/pogoji-uporabe`, `/varstvo-osebnih-podatkov` | Static pages (the two legal pages are placeholders, `noindex`)                                                                                        |
 | `/sitemap.xml`, `/robots.txt`                                  | Generated; private areas and `/api/` are disallowed                                                                                                   |

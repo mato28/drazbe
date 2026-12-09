@@ -17,7 +17,7 @@ UI language: **Slovenian**. Code, comments, commits: **English**.
 - Postgres `LISTEN/NOTIFY` for web <-> worker events (no Redis)
 - Tailwind + shadcn/ui; auth with Better Auth (email + password + email OTP)
 - Files: S3-compatible storage (Hetzner Object Storage; RustFS locally)
-- Email: Brevo (SMTP); dev uses Mailpit
+- Email: Resend (HTTP API, `EMAIL_PROVIDER=resend`); dev uses Mailpit (SMTP)
 - Deploy: Docker Compose on Hetzner (EU). Services: web, worker, postgres, rustfs(dev), mailpit(dev)
 
 ## Architecture rules (non-negotiable — they keep a future separate backend a move, not a rewrite)

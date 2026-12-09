@@ -60,4 +60,19 @@ describe('loadWorkerConfig', () => {
       'http://timestamp.digicert.com',
     );
   });
+
+  it('sends through SMTP by default and needs its host and port', () => {
+    expect(loadWorkerConfig(validEnv).EMAIL_PROVIDER).toBe('smtp');
+    expect(() => loadWorkerConfig({ ...validEnv, SMTP_HOST: '' })).toThrow(/SMTP_HOST/);
+  });
+
+  it('Resend needs an API key, and then no SMTP settings', () => {
+    const { SMTP_HOST: _h, SMTP_PORT: _p, ...noSmtp } = validEnv;
+    const resend = { ...noSmtp, EMAIL_PROVIDER: 'resend' };
+    expect(() => loadWorkerConfig(resend)).toThrow(/RESEND_API_KEY/);
+    expect(loadWorkerConfig({ ...resend, RESEND_API_KEY: 're_test' })).toMatchObject({
+      EMAIL_PROVIDER: 'resend',
+      RESEND_API_KEY: 're_test',
+    });
+  });
 });

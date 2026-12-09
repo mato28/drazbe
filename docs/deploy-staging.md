@@ -46,6 +46,13 @@ Fill in the secrets: `POSTGRES_PASSWORD` (`openssl rand -hex 24`, hex only), `BE
 (`openssl rand -base64 32`), the S3 keys (`openssl rand -hex 16` / `-hex 32`),
 `MAILPIT_UI_AUTH=user:password` and `SEED_PASSWORD`.
 
+**Real email (optional).** By default every email lands in the test inbox. To send through
+[Resend](https://resend.com) instead, add to `.env.staging`: `EMAIL_PROVIDER=resend`,
+`RESEND_API_KEY=re_…` and `MAIL_FROM=Slobid (test) <no-reply@…>` on a domain verified in Resend
+(an sslip.io host cannot be verified). Then emails reach the real addresses people sign up with.
+The worker logs `email via Resend API` on start; failed sends show in
+`notifications_outbox.last_error` (e.g. `Resend 403 validation_error: … domain is not verified`).
+
 The database is created on the first `up`. Its password is fixed at that moment: changing
 `POSTGRES_PASSWORD` later does not change it (reset the DB, see below, or `ALTER ROLE`).
 
