@@ -3,9 +3,9 @@
 import { useRouter } from 'next/navigation';
 import { type SubmitEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PageTitle, Panel } from '@/components/ui/panel';
 import { DASHBOARD_PATH } from '@/lib/areas';
 import { authClient, authErrorMessage } from '@/lib/auth-client';
 import { textField } from '@/lib/form';
@@ -44,39 +44,43 @@ export function VerifyEmailForm({ email }: { email: string }) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-xl">Potrditev e-poštnega naslova</CardTitle>
-        <CardDescription>
-          Na naslov <span className="font-medium text-foreground">{email}</span> smo poslali
-          6-mestno kodo.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4">
-          <div className="grid gap-2">
-            <Label htmlFor="otp">Koda</Label>
-            <Input
-              id="otp"
-              name="otp"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="[0-9]{6}"
-              maxLength={6}
-              required
-              className="font-mono tracking-[0.5em]"
-            />
-          </div>
-          <FormError message={error} />
-          {info && <p className="text-sm text-muted-foreground">{info}</p>}
-          <Button type="submit" disabled={pending}>
-            {pending ? 'Preverjanje …' : 'Potrdi'}
-          </Button>
-          <Button type="button" variant="ghost" onClick={() => void resend()}>
-            Pošlji novo kodo
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+    <form onSubmit={(e) => void onSubmit(e)} className="flex flex-col gap-6">
+      <div className="grid gap-2">
+        <PageTitle>Potrditev e-poštnega naslova</PageTitle>
+        <p className="text-base text-ink-2">
+          Na naslov <span className="font-semibold text-ink">{email}</span> smo poslali 6-mestno
+          kodo.
+        </p>
+      </div>
+      <Panel>
+        <div className="grid gap-1.5">
+          <Label htmlFor="otp">Koda</Label>
+          <Input
+            id="otp"
+            name="otp"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="[0-9]{6}"
+            maxLength={6}
+            required
+            className="text-xl tracking-[0.5em] num"
+          />
+        </div>
+        <FormError message={error} />
+        {info && <p className="text-sm text-subtle">{info}</p>}
+      </Panel>
+      <Button type="submit" size="lg" disabled={pending} className="h-[56px] w-full text-base">
+        {pending ? 'Preverjanje …' : 'Potrdi'}
+      </Button>
+      <p className="text-center text-[15px] text-subtle">
+        <button
+          type="button"
+          onClick={() => void resend()}
+          className="cursor-pointer font-semibold inline-link"
+        >
+          Pošlji novo kodo
+        </button>
+      </p>
+    </form>
   );
 }
