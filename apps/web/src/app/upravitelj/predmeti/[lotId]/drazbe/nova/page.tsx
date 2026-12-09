@@ -1,7 +1,7 @@
 import { auctionService, lotService } from '@domik/core';
 import type { Metadata } from 'next';
 import { AuctionForm } from '@/components/trustee/auction-form';
-import { PageHeader } from '@/components/trustee/page-header';
+import { FormCard, PageHeader } from '@/components/trustee/page-header';
 import { Alert } from '@/components/ui/alert';
 import { newAuctionFormValues } from '@/server/auction-form-values';
 import { serviceContext } from '@/server/services';
@@ -19,15 +19,18 @@ export default async function NewAuctionPage({ params }: { params: Promise<{ lot
     <>
       <PageHeader
         title="Nova dražba"
-        subtitle={lot.title}
-        back={{ href: `/upravitelj/predmeti/${lot.id}`, label: 'Predmet prodaje' }}
+        back={{ href: `/upravitelj/predmeti/${lot.id}`, label: lot.title }}
       />
       {lot.isAgricultural && (
-        <Alert variant="warning" className="mb-6">
+        <Alert variant="warning" className="mb-4 max-w-[820px]">
           {auctionService.AGRICULTURAL_NOT_SUPPORTED}
         </Alert>
       )}
-      <AuctionForm lotId={lot.id} initial={newAuctionFormValues(lot, ctx.clock.now())} />
+      <div className="max-w-[820px]">
+        <FormCard title="Pogoji dražbe">
+          <AuctionForm lotId={lot.id} initial={newAuctionFormValues(lot, ctx.clock.now())} />
+        </FormCard>
+      </div>
     </>
   );
 }

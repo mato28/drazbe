@@ -3,7 +3,6 @@
 import {
   type AuctionDto,
   type AuctionInputWire,
-  AUCTION_TYPE_LABEL,
   type AuctionType,
   fromDateTimeLocal,
   parseEuroInput,
@@ -13,10 +12,11 @@ import { type SubmitEvent, useState } from 'react';
 import { Field, invalidProps } from '@/components/form/field';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Input, InputWithSuffix } from '@/components/ui/input';
+import { Segmented } from '@/components/ui/segmented';
+import { SwitchRow } from '@/components/ui/switch';
 import { apiJson } from '@/lib/api-client';
 import { textField } from '@/lib/form';
-import { cn } from '@/lib/utils';
 
 /** Form state as text, exactly as shown in the inputs. */
 export interface AuctionFormValues {
@@ -54,6 +54,7 @@ export function AuctionForm({
   const [type, setType] = useState<AuctionType>(initial.type);
   const [switchToAscending, setSwitchToAscending] = useState(initial.switchToAscendingOnAccept);
   const [preemption, setPreemption] = useState(initial.preemptionEnabled);
+  const [extension, setExtension] = useState(initial.extensionWindowSec.trim() !== '0');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -118,11 +119,14 @@ export function AuctionForm({
       preemptionEnabled: preemption,
       courtApprovalRef: textField(form, 'courtApprovalRef'),
     };
-    if (ascendingPhase) {
+    if (ascendingPhase && !extension) {
+      // "Podaljšanje ob pozni ponudbi" off is the existing 0-second window (no extension).
+      body.extensionWindowSec = 0;
+    } else if (ascendingPhase) {
       const window = int('extensionWindowSec', 'extensionWindowSec');
-      const extension = int('extensionSec', 'extensionSec');
+      const ext = int('extensionSec', 'extensionSec');
       if (window !== null) body.extensionWindowSec = window;
-      if (extension !== null) body.extensionSec = extension;
+      if (ext !== null) body.extensionSec = ext;
     }
     if (preemption) {
       const window = int('preemptionWindowSec', 'preemptionWindowSec');
@@ -152,9 +156,9 @@ export function AuctionForm({
     router.refresh();
   }
 
-  const text = (
+  const field = (
     name: keyof AuctionFormValues,
-    field: string,
+    errorKey: string,
     label: string,
     extra: {
       hint?: string;
@@ -162,223 +166,218 @@ export function AuctionForm({
       required?: boolean;
       type?: string;
       inputMode?: 'decimal' | 'numeric';
+      suffix?: string;
+      fallback?: string;
+      wide?: boolean;
     } = {},
-  ) => (
-    <Field
-      id={name}
-      label={label}
-      error={errors[field]}
-      hint={extra.hint}
-      required={extra.required ?? false}
-    >
-      <Input
+  ) => {
+    const props = {
+      id: name,
+      name,
+      type: extra.type ?? 'text',
+      inputMode: extra.inputMode,
+      defaultValue:
+        String(initial[name]).trim() === '0' && extra.fallback
+          ? extra.fallback
+          : String(initial[name]),
+      placeholder: extra.placeholder,
+      ...invalidProps(name, errors[errorKey]),
+    };
+    return (
+      <Field
         id={name}
-        name={name}
-        type={extra.type ?? 'text'}
-        inputMode={extra.inputMode}
-        defaultValue={String(initial[name])}
-        placeholder={extra.placeholder}
-        {...invalidProps(name, errors[field])}
-      />
-    </Field>
-  );
+        label={label}
+        error={errors[errorKey]}
+        hint={extra.hint}
+        required={extra.required ?? false}
+        className={extra.wide ? 'sm:col-span-2' : undefined}
+      >
+        {extra.suffix ? <InputWithSuffix suffix={extra.suffix} {...props} /> : <Input {...props} />}
+      </Field>
+    );
+  };
   const eur = (
     name: keyof AuctionFormValues,
-    field: string,
+    errorKey: string,
     label: string,
     hint?: string,
     required = false,
   ) =>
-    text(name, field, label, {
+    field(name, errorKey, label, {
       ...(hint ? { hint } : {}),
       placeholder: '0,00',
       inputMode: 'decimal',
+      suffix: '€',
       required,
     });
-  const secs = (name: keyof AuctionFormValues, field: string, label: string, hint?: string) =>
-    text(name, field, label, { ...(hint ? { hint } : {}), inputMode: 'numeric' });
+  const secs = (
+    name: keyof AuctionFormValues,
+    errorKey: string,
+    label: string,
+    hint?: string,
+    fallback?: string,
+  ) =>
+    field(name, errorKey, label, {
+      ...(hint ? { hint } : {}),
+      ...(fallback ? { fallback } : {}),
+      inputMode: 'numeric',
+      suffix: 's',
+    });
   const dateTime = (
     name: keyof AuctionFormValues,
-    field: string,
+    errorKey: string,
     label: string,
     hint?: string,
     required = false,
-  ) => text(name, field, label, { ...(hint ? { hint } : {}), type: 'datetime-local', required });
+  ) =>
+    field(name, errorKey, label, { ...(hint ? { hint } : {}), type: 'datetime-local', required });
 
   return (
-    <form onSubmit={(e) => void onSubmit(e)} className="grid gap-8" noValidate>
-      <fieldset className="grid gap-3">
-        <legend className="mb-2 text-sm font-medium">Vrsta dražbe</legend>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {(['ASCENDING', 'DESCENDING'] as const).map((t) => (
-            <label
-              key={t}
-              htmlFor={`type-${t}`}
-              className={cn(
-                'flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm',
-                type === t && 'border-primary ring-1 ring-primary',
-              )}
-            >
-              <input
-                id={`type-${t}`}
-                type="radio"
-                name="type"
-                className="mt-0.5"
-                checked={type === t}
-                onChange={() => {
-                  setType(t);
-                }}
-              />
-              <span>
-                <span className="font-medium">{AUCTION_TYPE_LABEL[t]}</span>
-                <span className="block text-xs text-muted-foreground">
-                  {t === 'ASCENDING'
-                    ? 'Dražitelji višajo ponudbe; zmaga najvišja ponudba ob izteku časa.'
-                    : 'Cena se v korakih znižuje; zmaga prvi dražitelj, ki sprejme trenutno ceno.'}
-                </span>
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+    <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4" noValidate>
+      <div className="grid gap-1.5">
+        <span className="text-[13px] font-semibold text-ink-2">Vrsta dražbe</span>
+        <Segmented
+          label="Vrsta dražbe"
+          value={type}
+          onChange={setType}
+          options={[
+            { value: 'ASCENDING', label: 'Navzgor' },
+            { value: 'DESCENDING', label: 'Navzdol' },
+          ]}
+        />
+      </div>
 
-      <section className="grid gap-4 sm:grid-cols-2">
-        <h2 className="text-sm font-medium sm:col-span-2">Cene</h2>
-        {eur('startingPrice', 'startingPriceCents', 'Izklicna cena (EUR)', undefined, true)}
-        {eur('deposit', 'depositCents', 'Varščina (EUR)', 'Prazno = 10 % izklicne cene.')}
-        {type === 'DESCENDING' && (
+      <div className="grid gap-x-3.5 gap-y-4 sm:grid-cols-2">
+        {type === 'ASCENDING' ? (
           <>
+            {eur('startingPrice', 'startingPriceCents', 'Izklicna cena', undefined, true)}
+            {eur(
+              'bidIncrement',
+              'bidIncrementCents',
+              'Najnižji korak',
+              'Najmanjši znesek, za katerega mora biti ponudba višja.',
+              true,
+            )}
+          </>
+        ) : (
+          <>
+            {eur('startingPrice', 'startingPriceCents', 'Začetna cena', undefined, true)}
             {eur(
               'floorPrice',
               'floorPriceCents',
-              'Najnižja cena (EUR)',
-              'Pod to ceno se izklicna cena ne zniža.',
+              'Najnižja cena',
+              'Pod to ceno se cena ne zniža.',
               true,
             )}
-            {eur(
-              'priceDecrement',
-              'priceDecrementCents',
-              'Korak zniževanja (EUR)',
-              undefined,
-              true,
-            )}
+            {eur('priceDecrement', 'priceDecrementCents', 'Znižanje za', undefined, true)}
             {secs(
               'stepDurationSec',
               'stepDurationSec',
-              'Trajanje koraka (sekunde)',
+              'Na vsakih',
               'Čas, po katerem se cena zniža za en korak.',
             )}
-            <label
-              className="flex items-start gap-2 self-center text-sm"
-              htmlFor="switchToAscendingOnAccept"
-            >
-              <input
-                id="switchToAscendingOnAccept"
-                type="checkbox"
-                className="mt-0.5 size-4"
-                checked={switchToAscending}
-                onChange={(e) => {
-                  setSwitchToAscending(e.target.checked);
-                }}
-              />
-              <span>
-                Po prvem sprejemu cene nadaljuj z zviševanjem
-                <span className="block text-xs text-muted-foreground">
-                  Drugi dražitelji lahko sprejeto ceno še presežejo.
-                </span>
-              </span>
-            </label>
+            {switchToAscending &&
+              eur(
+                'bidIncrement',
+                'bidIncrementCents',
+                'Najnižji korak',
+                'Najmanjši znesek, za katerega mora biti ponudba višja.',
+                true,
+              )}
           </>
         )}
-        {ascendingPhase &&
-          eur(
-            'bidIncrement',
-            'bidIncrementCents',
-            'Korak draženja (EUR)',
-            'Najmanjši znesek, za katerega mora biti ponudba višja.',
-            true,
-          )}
-      </section>
-
-      <section className="grid gap-4 sm:grid-cols-2">
-        <h2 className="text-sm font-medium sm:col-span-2">
-          Časovnica <span className="font-normal text-muted-foreground">(čas v Sloveniji)</span>
-        </h2>
-        {dateTime('startsAt', 'startsAt', 'Začetek dražbe', undefined, true)}
-        {type === 'ASCENDING' && dateTime('endsAt', 'endsAt', 'Konec dražbe', undefined, true)}
+        {eur('deposit', 'depositCents', 'Varščina', 'Prazno = 10 % izklicne cene.')}
         {dateTime(
           'registrationDeadline',
           'registrationDeadline',
           'Rok za prijavo in plačilo varščine',
           'Prazno = 2 delovna dneva pred začetkom dražbe.',
         )}
+        {dateTime('startsAt', 'startsAt', 'Začetek', 'Čas v Sloveniji.', true)}
+        {type === 'ASCENDING' && dateTime('endsAt', 'endsAt', 'Konec', undefined, true)}
+      </div>
+
+      <div className="grid gap-4 border-t border-divider pt-4">
+        {type === 'DESCENDING' && (
+          <SwitchRow
+            label="Po prvi ponudbi draženje navzgor"
+            description="Ko nekdo sprejme ceno, lahko ostali še dvigujejo"
+            checked={switchToAscending}
+            onChange={(e) => {
+              setSwitchToAscending(e.target.checked);
+            }}
+          />
+        )}
         {ascendingPhase && (
           <>
-            {secs(
-              'extensionWindowSec',
-              'extensionWindowSec',
-              'Okno podaljšanja (sekunde)',
-              'Ponudba v tem času pred koncem podaljša dražbo. 0 = brez podaljševanja.',
-            )}
-            {secs(
-              'extensionSec',
-              'extensionSec',
-              'Podaljšanje (sekunde)',
-              'Za toliko se dražba podaljša od trenutka ponudbe.',
+            <SwitchRow
+              label="Podaljšanje ob pozni ponudbi"
+              description="Ponudba tik pred koncem podaljša dražbo"
+              checked={extension}
+              onChange={(e) => {
+                setExtension(e.target.checked);
+              }}
+            />
+            {extension && (
+              <div className="grid gap-x-3.5 gap-y-4 sm:grid-cols-2">
+                {secs(
+                  'extensionWindowSec',
+                  'extensionWindowSec',
+                  'Okno podaljšanja',
+                  'Ponudba v tem času pred koncem podaljša dražbo.',
+                  '120',
+                )}
+                {secs(
+                  'extensionSec',
+                  'extensionSec',
+                  'Podaljšanje',
+                  'Za toliko se dražba podaljša od trenutka ponudbe.',
+                )}
+              </div>
             )}
           </>
         )}
-      </section>
-
-      <section className="grid gap-4 sm:grid-cols-2">
-        <h2 className="text-sm font-medium sm:col-span-2">Predkupna pravica in soglasje sodišča</h2>
-        <label className="flex items-start gap-2 text-sm" htmlFor="preemptionEnabled">
-          <input
-            id="preemptionEnabled"
-            type="checkbox"
-            className="mt-0.5 size-4"
-            checked={preemption}
-            onChange={(e) => {
-              setPreemption(e.target.checked);
-            }}
-          />
-          <span>
-            Na predmetu obstaja predkupna pravica
-            <span className="block text-xs text-muted-foreground">
-              Po koncu dražbe lahko predkupni upravičenec izenači najvišjo ponudbo.
-            </span>
-          </span>
-        </label>
-        {preemption ? (
-          secs(
-            'preemptionWindowSec',
-            'preemptionWindowSec',
-            'Rok za uveljavitev predkupne pravice (sekunde)',
-          )
-        ) : (
-          <div />
+        <SwitchRow
+          label="Predkupna pravica"
+          description="Po koncu dražbe lahko predkupni upravičenec izenači najvišjo ponudbo"
+          checked={preemption}
+          onChange={(e) => {
+            setPreemption(e.target.checked);
+          }}
+        />
+        {preemption && (
+          <div className="grid gap-x-3.5 gap-y-4 sm:grid-cols-2">
+            {secs(
+              'preemptionWindowSec',
+              'preemptionWindowSec',
+              'Rok za uveljavitev predkupne pravice',
+            )}
+          </div>
         )}
-        <div className="sm:col-span-2">
-          {text('courtApprovalRef', 'courtApprovalRef', 'Sklep o soglasju sodišča k prodaji', {
-            hint: 'Opravilna številka in datum sklepa. Obvezno pred objavo dražbe.',
-            placeholder: 'St 1234/2026, sklep z dne 1. 2. 2027',
-          })}
-        </div>
-      </section>
+      </div>
+
+      <div className="grid gap-x-3.5 gap-y-4 border-t border-divider pt-4 sm:grid-cols-2">
+        {field('courtApprovalRef', 'courtApprovalRef', 'Sklep o soglasju sodišča k prodaji', {
+          hint: 'Opravilna številka in datum sklepa. Obvezno pred objavo dražbe.',
+          placeholder: 'St 1234/2026, sklep z dne 1. 2. 2027',
+          wide: true,
+        })}
+      </div>
 
       {message && <Alert variant="destructive">{message}</Alert>}
-      <div className="flex gap-3">
-        <Button type="submit" disabled={pending}>
-          {pending ? 'Shranjevanje …' : auctionId ? 'Shrani osnutek' : 'Ustvari osnutek dražbe'}
-        </Button>
+      <div className="mt-2 grid grid-cols-2 gap-2.5 sm:flex sm:justify-end">
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
+          size="lg"
           onClick={() => {
             router.back();
           }}
         >
           Prekliči
+        </Button>
+        <Button type="submit" size="lg" disabled={pending}>
+          {pending ? 'Shranjevanje …' : 'Shrani osnutek'}
         </Button>
       </div>
     </form>

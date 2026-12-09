@@ -2,7 +2,7 @@ import { auctionService } from '@domik/core';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { AuctionForm } from '@/components/trustee/auction-form';
-import { PageHeader } from '@/components/trustee/page-header';
+import { FormCard, PageHeader } from '@/components/trustee/page-header';
 import { auctionFormValues } from '@/server/auction-form-values';
 import { serviceContext } from '@/server/services';
 import { load, pageId, trusteeActor } from '@/server/trustee-page';
@@ -24,11 +24,14 @@ export default async function EditAuctionPage({
   return (
     <>
       <PageHeader
-        title="Urejanje osnutka dražbe"
-        subtitle={lot.title}
-        back={{ href: `/upravitelj/drazbe/${auction.id}`, label: 'Dražba' }}
+        title="Urejanje dražbe"
+        back={{ href: `/upravitelj/drazbe/${auction.id}`, label: lot.title }}
       />
-      <AuctionForm lotId={lot.id} auctionId={auction.id} initial={auctionFormValues(auction)} />
+      <div className="max-w-[820px]">
+        <FormCard title="Pogoji dražbe">
+          <AuctionForm lotId={lot.id} auctionId={auction.id} initial={auctionFormValues(auction)} />
+        </FormCard>
+      </div>
     </>
   );
 }
