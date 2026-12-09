@@ -82,30 +82,30 @@ export function DocumentManager({
   return (
     <div className="grid gap-4">
       {documents.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Ni naloženih dokumentov.</p>
+        <p className="text-[15px] text-subtle">Ni naloženih dokumentov.</p>
       ) : (
-        <ul className="divide-y rounded-lg border">
+        <ul className="divide-y divide-divider">
           {documents.map((doc) => (
-            <li key={doc.id} className="flex items-start gap-3 px-3 py-2.5">
+            <li key={doc.id} className="flex items-start gap-3 py-3 first:pt-0">
               {doc.mime.startsWith('image/') ? (
-                <ImageIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <ImageIcon className="mt-0.5 size-[18px] shrink-0 text-link" aria-hidden />
               ) : (
-                <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <FileText className="mt-0.5 size-[18px] shrink-0 text-link" aria-hidden />
               )}
               <div className="min-w-0 flex-1">
                 <a
                   href={`/api/documents/${doc.id}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="font-medium break-all underline-offset-4 hover:underline"
+                  className="text-[15px] font-medium break-all hover:text-link"
                 >
                   {doc.filename}
                 </a>
-                <div className="text-xs text-muted-foreground">
+                <div className="mt-0.5 text-[13px] text-subtle">
                   {kindLabel(doc.kind)} · {formatSize(doc.sizeBytes)} ·{' '}
                   {formatDateTime(doc.createdAt)}
                 </div>
-                <div className="font-mono text-[11px] break-all text-muted-foreground">
+                <div className="font-mono text-[11px] break-all text-subtle">
                   SHA-256: {doc.sha256}
                 </div>
               </div>
@@ -128,7 +128,7 @@ export function DocumentManager({
         <form
           ref={formRef}
           onSubmit={(e) => void onUpload(e)}
-          className="grid gap-3 rounded-lg border border-dashed p-3 sm:grid-cols-[14rem_1fr_auto] sm:items-end"
+          className="grid gap-3 rounded-lg border border-dashed border-input bg-page p-3.5 sm:grid-cols-[14rem_1fr_auto] sm:items-end"
         >
           <Field id="kind" label="Vrsta dokumenta">
             <NativeSelect id="kind" name="kind" defaultValue={kinds[0]?.value}>
@@ -153,7 +153,7 @@ export function DocumentManager({
           </Button>
         </form>
       )}
-      {!locked && note && <p className="text-xs text-muted-foreground">{note}</p>}
+      {!locked && note && <p className="text-[13px] text-subtle">{note}</p>}
       {error && <Alert variant="destructive">{error}</Alert>}
     </div>
   );

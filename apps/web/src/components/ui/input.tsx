@@ -18,3 +18,24 @@ function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
 }
 
 export { Input };
+
+/** Input with a unit drawn inside on the right (€, m², %). */
+function InputWithSuffix({
+  suffix,
+  className,
+  ...props
+}: React.ComponentProps<'input'> & { suffix: string }) {
+  return (
+    <div className="relative">
+      <Input className={cn('pr-10', className)} {...props} />
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-[15px] text-subtle"
+      >
+        {suffix}
+      </span>
+    </div>
+  );
+}
+
+export { InputWithSuffix };

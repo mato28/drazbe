@@ -1,7 +1,7 @@
 import { caseService } from '@domik/core';
 import type { Metadata } from 'next';
 import { LotForm } from '@/components/trustee/lot-form';
-import { PageHeader } from '@/components/trustee/page-header';
+import { FormCard, PageHeader } from '@/components/trustee/page-header';
 import { serviceContext } from '@/server/services';
 import { load, pageId, trusteeActor } from '@/server/trustee-page';
 
@@ -16,10 +16,13 @@ export default async function NewLotPage({ params }: { params: Promise<{ caseId:
     <>
       <PageHeader
         title="Nov predmet prodaje"
-        subtitle={`${c.debtorName} · ${c.caseNumber}`}
-        back={{ href: `/upravitelj/postopki/${c.id}`, label: 'Postopek' }}
+        back={{ href: `/upravitelj/postopki/${c.id}`, label: c.debtorName }}
       />
-      <LotForm caseId={c.id} />
+      <div className="max-w-[820px]">
+        <FormCard n={1} title="Predmet prodaje">
+          <LotForm caseId={c.id} />
+        </FormCard>
+      </div>
     </>
   );
 }

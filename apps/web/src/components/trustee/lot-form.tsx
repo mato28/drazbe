@@ -12,7 +12,8 @@ import { type SubmitEvent, useState } from 'react';
 import { Field, invalidProps } from '@/components/form/field';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { CheckboxRow } from '@/components/ui/checkbox';
+import { Input, InputWithSuffix } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
 import { apiJson } from '@/lib/api-client';
@@ -21,15 +22,19 @@ import { textField } from '@/lib/form';
 const TEXT_FIELDS = [
   {
     name: 'cadastralMunicipality',
-    label: 'Katastrska občina (k.o.)',
-    placeholder: '1736 Bežigrad',
+    label: 'Katastrska občina',
+    placeholder: 'npr. 1737 Bežigrad',
   },
   { name: 'parcelNumber', label: 'Parcelna številka', placeholder: '1234/5' },
   { name: 'buildingId', label: 'Številka stavbe', placeholder: '678' },
   { name: 'partId', label: 'Številka dela stavbe', placeholder: '12' },
   { name: 'idZnak', label: 'ID znak', placeholder: '1736-678-12' },
-  { name: 'landUse', label: 'Namenska raba', placeholder: 'Območje stanovanj (SS)' },
 ] as const;
+const LAND_USE = {
+  name: 'landUse',
+  label: 'Namenska raba',
+  placeholder: 'Območje stanovanj (SS)',
+} as const;
 
 export function LotForm({
   caseId,
@@ -72,7 +77,9 @@ export function LotForm({
       description: textField(form, 'description'),
       address: textField(form, 'address'),
       encumbrancesText: textField(form, 'encumbrancesText'),
-      ...Object.fromEntries(TEXT_FIELDS.map((f) => [f.name, textField(form, f.name)])),
+      ...Object.fromEntries(
+        [...TEXT_FIELDS, LAND_USE].map((f) => [f.name, textField(form, f.name)]),
+      ),
       areaM2: areaText === '' ? null : areaText,
       appraisalValueCents: appraisal === null ? null : appraisal.toString(),
       isAgricultural: form.get('isAgricultural') === 'on',
@@ -99,9 +106,14 @@ export function LotForm({
     }
   }
 
+  const span = { 6: 'sm:col-span-6', 3: 'sm:col-span-3', 2: 'sm:col-span-2' } as const;
   return (
-    <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4 sm:grid-cols-2" noValidate>
-      <Field id="title" label="Naziv" required error={errors.title} className="sm:col-span-2">
+    <form
+      onSubmit={(e) => void onSubmit(e)}
+      className="grid gap-x-3.5 gap-y-4 sm:grid-cols-6"
+      noValidate
+    >
+      <Field id="title" label="Naziv" required error={errors.title} className={span[6]}>
         <Input
           id="title"
           name="title"
@@ -111,7 +123,30 @@ export function LotForm({
           {...invalidProps('title', errors.title)}
         />
       </Field>
-      <Field id="propertyKind" label="Vrsta nepremičnine" required error={errors.propertyKind}>
+      <Field
+        id="municipality"
+        label="Kraj"
+        required
+        error={errors.municipality}
+        className={span[3]}
+        hint="Javno prikazan kraj nepremičnine, npr. Ljubljana."
+      >
+        <Input
+          id="municipality"
+          name="municipality"
+          defaultValue={initial?.municipality ?? ''}
+          placeholder="Ljubljana – Bežigrad"
+          disabled={disabled}
+          {...invalidProps('municipality', errors.municipality)}
+        />
+      </Field>
+      <Field
+        id="propertyKind"
+        label="Vrsta nepremičnine"
+        required
+        error={errors.propertyKind}
+        className={span[3]}
+      >
         <NativeSelect
           id="propertyKind"
           name="propertyKind"
@@ -129,43 +164,9 @@ export function LotForm({
           ))}
         </NativeSelect>
       </Field>
-      <Field
-        id="municipality"
-        label="Kraj"
-        required
-        error={errors.municipality}
-        hint="Javno prikazan kraj nepremičnine, npr. Ljubljana."
-      >
-        <Input
-          id="municipality"
-          name="municipality"
-          defaultValue={initial?.municipality ?? ''}
-          placeholder="Ljubljana"
-          disabled={disabled}
-          {...invalidProps('municipality', errors.municipality)}
-        />
-      </Field>
-      <Field id="description" label="Opis" error={errors.description} className="sm:col-span-2">
-        <Textarea
-          id="description"
-          name="description"
-          rows={4}
-          defaultValue={initial?.description ?? ''}
-          disabled={disabled}
-        />
-      </Field>
-      <Field id="address" label="Naslov" error={errors.address} className="sm:col-span-2">
-        <Input
-          id="address"
-          name="address"
-          defaultValue={initial?.address ?? ''}
-          placeholder="Primerna ulica 10, 1000 Ljubljana"
-          disabled={disabled}
-        />
-      </Field>
 
       {TEXT_FIELDS.map((f) => (
-        <Field key={f.name} id={f.name} label={f.label} error={errors[f.name]}>
+        <Field key={f.name} id={f.name} label={f.label} error={errors[f.name]} className={span[2]}>
           <Input
             id={f.name}
             name={f.name}
@@ -177,8 +178,9 @@ export function LotForm({
         </Field>
       ))}
 
-      <Field id="areaM2" label="Površina (m²)" error={errors.areaM2}>
-        <Input
+      <Field id="areaM2" label="Površina" error={errors.areaM2} className={span[2]}>
+        <InputWithSuffix
+          suffix="m²"
           id="areaM2"
           name="areaM2"
           inputMode="decimal"
@@ -188,13 +190,25 @@ export function LotForm({
           {...invalidProps('areaM2', errors.areaM2)}
         />
       </Field>
+      <Field id={LAND_USE.name} label={LAND_USE.label} error={errors.landUse} className={span[3]}>
+        <Input
+          id={LAND_USE.name}
+          name={LAND_USE.name}
+          defaultValue={initial?.landUse ?? ''}
+          placeholder={LAND_USE.placeholder}
+          disabled={disabled}
+          {...invalidProps(LAND_USE.name, errors.landUse)}
+        />
+      </Field>
       <Field
         id="appraisalValue"
-        label="Ocenjena vrednost (EUR)"
+        label="Ocenjena vrednost"
         error={errors.appraisalValueCents}
+        className={span[3]}
         hint="Po cenitvenem poročilu."
       >
-        <Input
+        <InputWithSuffix
+          suffix="€"
           id="appraisalValue"
           name="appraisalValue"
           inputMode="decimal"
@@ -207,11 +221,30 @@ export function LotForm({
         />
       </Field>
 
+      <Field id="address" label="Naslov" error={errors.address} className={span[6]}>
+        <Input
+          id="address"
+          name="address"
+          defaultValue={initial?.address ?? ''}
+          placeholder="Primerna ulica 10, 1000 Ljubljana"
+          disabled={disabled}
+        />
+      </Field>
+      <Field id="description" label="Opis" error={errors.description} className={span[6]}>
+        <Textarea
+          id="description"
+          name="description"
+          rows={4}
+          defaultValue={initial?.description ?? ''}
+          placeholder="Stanje, lega, ogled …"
+          disabled={disabled}
+        />
+      </Field>
       <Field
         id="encumbrancesText"
         label="Bremena in omejitve"
         error={errors.encumbrancesText}
-        className="sm:col-span-2"
+        className={span[6]}
         hint="Hipoteke, služnosti, najemna razmerja, zaznambe …"
       >
         <Textarea
@@ -223,36 +256,29 @@ export function LotForm({
         />
       </Field>
 
-      <label className="flex items-start gap-2 text-sm sm:col-span-2" htmlFor="isAgricultural">
-        <input
-          id="isAgricultural"
-          name="isAgricultural"
-          type="checkbox"
-          className="mt-0.5 size-4"
-          defaultChecked={initial?.isAgricultural ?? false}
-          disabled={disabled}
-        />
-        <span>
-          Kmetijsko zemljišče, gozd ali kmetija
-          <span className="block text-xs text-muted-foreground">
-            Prodaja kmetijskih zemljišč poteka po posebnem postopku (ZKZ) in je ta različica
-            platforme ne podpira – dražbe za tak predmet ne bo mogoče objaviti.
-          </span>
+      <CheckboxRow
+        id="isAgricultural"
+        name="isAgricultural"
+        defaultChecked={initial?.isAgricultural ?? false}
+        disabled={disabled}
+        className={span[6]}
+      >
+        Kmetijsko zemljišče, gozd ali kmetija
+        <span className="mt-0.5 block text-[13px] text-subtle">
+          Prodaja kmetijskih zemljišč poteka po posebnem postopku (ZKZ) in je ta različica platforme
+          ne podpira – dražbe za tak predmet ne bo mogoče objaviti.
         </span>
-      </label>
+      </CheckboxRow>
 
       {message && (
-        <Alert
-          variant={message.kind === 'error' ? 'destructive' : 'success'}
-          className="sm:col-span-2"
-        >
+        <Alert variant={message.kind === 'error' ? 'destructive' : 'success'} className={span[6]}>
           {message.text}
         </Alert>
       )}
       {!disabled && (
-        <div className="sm:col-span-2">
+        <div className={span[6]}>
           <Button type="submit" disabled={pending}>
-            {pending ? 'Shranjevanje …' : initial ? 'Shrani spremembe' : 'Ustvari predmet prodaje'}
+            {pending ? 'Shranjevanje …' : 'Shrani'}
           </Button>
         </div>
       )}

@@ -56,3 +56,31 @@ export function Section({
     </section>
   );
 }
+
+/** Numbered white card from the "Nova dražba" design (1 Predmet prodaje, 2 Fotografije, …). */
+export function FormCard({
+  n,
+  title,
+  actions,
+  id,
+  children,
+}: {
+  n: number;
+  title: string;
+  actions?: ReactNode;
+  id?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section id={id} className="rounded-3xl border border-border bg-card p-5 sm:p-6">
+      <div className="mb-5 flex items-center gap-3">
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-sm bg-hover text-sm font-bold">
+          {n}
+        </span>
+        <h2 className="flex-1 text-[19px] font-bold tracking-[-0.3px]">{title}</h2>
+        {actions}
+      </div>
+      {children}
+    </section>
+  );
+}
