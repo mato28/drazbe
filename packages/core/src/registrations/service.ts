@@ -224,6 +224,8 @@ export async function getMyRegistrationForAuction(
   return toMyRegistration(d, statement ?? null, ctx.clock.now());
 }
 
+export { listMyAuctions } from './overview';
+
 export async function listMyRegistrations(ctx: ServiceContext, actor: Actor) {
   const { repos } = ctx.uow;
   const profile = await repos.bidderProfiles.findByUserId(actor.userId);

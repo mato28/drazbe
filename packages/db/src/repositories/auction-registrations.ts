@@ -92,7 +92,9 @@ export function auctionRegistrationsRepository(db: Executor) {
         .select({
           registration: auctionRegistrations,
           auction: auctions,
+          lotId: lots.id,
           lotTitle: lots.title,
+          municipality: lots.municipality,
         })
         .from(auctionRegistrations)
         .innerJoin(auctions, eq(auctionRegistrations.auctionId, auctions.id))

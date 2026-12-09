@@ -19,6 +19,13 @@ export * from './payments/matching';
 export * from './payments/sklic';
 export * from './payments/upn-qr';
 export * from './registrations/statement';
+export {
+  type MyAuction,
+  type MyAuctionState,
+  type MyAuctionTab,
+  myAuctionState,
+  myAuctionTab,
+} from './registrations/overview';
 export * from './validation/phone';
 export * as auctionService from './auctions/service';
 export * as bidderService from './bidders/service';
