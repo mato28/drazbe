@@ -225,7 +225,7 @@ export default async function AuctionPage({
               {timeLeft && (
                 <div>
                   <div className="text-xs text-subtle">Do konca</div>
-                  <div className="text-[22px] font-bold text-[#D9480F]">
+                  <div className="text-[22px] font-bold text-hot">
                     {timeLeft.replace(/^še /, '')}
                   </div>
                 </div>
@@ -406,9 +406,7 @@ export default async function AuctionPage({
                                 {sale.buyerSigned.filename}
                               </DocLink>
                               {sale.buyerSignatureCheck && (
-                                <SignatureCheckView
-                                  check={sale.buyerSignatureCheck}
-                                />
+                                <SignatureCheckView check={sale.buyerSignatureCheck} />
                               )}
                             </div>
                           </Row>
@@ -423,9 +421,7 @@ export default async function AuctionPage({
                           >
                             <div className="grid gap-2">
                               <DocLink id={sale.signed.id}>{sale.signed.filename}</DocLink>
-                              {sale.signedCheck && (
-                                <SignatureCheckView check={sale.signedCheck} />
-                              )}
+                              {sale.signedCheck && <SignatureCheckView check={sale.signedCheck} />}
                             </div>
                           </Row>
                         )}

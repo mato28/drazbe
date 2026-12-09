@@ -1,11 +1,15 @@
-import type { AuctionRow, DocumentRow } from '@domik/db';
+import type { AuctionRow, DocumentRow, PublicAuctionSort } from '@domik/db';
 import {
+  type EndWindow,
+  fromWallTime,
   type AuctionStatus,
   type AuctionType,
   type PropertyKind,
   PUBLIC_PAGE_SIZE,
   type PublicAuctionQuery,
   type PublicPhase,
+  type PublicSort,
+  toWallTime,
 } from '@domik/shared';
 import { descendingSchedule } from '../auctions/config';
 import { configOf } from '../auctions/service';
@@ -80,6 +84,8 @@ export interface PublicAuctionSummary {
   startingPriceCents: bigint;
   startsAt: Date;
   registrationDeadline: Date;
+  /** When the auction ends; for a descending auction without a set end, the end of its ladder. */
+  endsAt: Date | null;
   coverPhotoId: string | null;
 }
 
@@ -89,8 +95,6 @@ export interface PublicAuctionDetail extends PublicAuctionSummary {
   priceDecrementCents: bigint | null;
   floorPriceCents: bigint | null;
   stepDurationSec: number | null;
-  /** Scheduled end: fixed for ASCENDING, last price step for DESCENDING. */
-  endsAt: Date | null;
   preemptionEnabled: boolean;
   publishedAt: Date | null;
   courtApprovalRef: string | null;
@@ -134,14 +138,35 @@ export interface PublicAuctionList {
   municipalities: string[];
 }
 
-export async function listPublicAuctions(
-  ctx: ServiceContext,
-  query: PublicAuctionQuery,
-  pageSize = PUBLIC_PAGE_SIZE,
-): Promise<PublicAuctionList> {
-  const repo = ctx.uow.repos.publicAuctions;
-  const now = ctx.clock.now();
-  const filter = {
+const SORT: Record<PublicSort, PublicAuctionSort> = {
+  konec: 'ENDS_SOON',
+  cena: 'PRICE_ASC',
+  novo: 'NEWEST',
+};
+
+/** Latest end instant for the "Konec dražbe" filter: end of today (Ljubljana) or now + 7 days. */
+export function endWindowLimit(window: EndWindow, now: Date): Date {
+  if (window === '7dni') return new Date(now.getTime() + 7 * 24 * 3600 * 1000);
+  // Midnight that starts tomorrow in Ljubljana (DST-safe: built from the calendar date).
+  const w = toWallTime(now);
+  const tomorrow = new Date(Date.UTC(w.year, w.month - 1, w.day + 1));
+  return fromWallTime({
+    year: tomorrow.getUTCFullYear(),
+    month: tomorrow.getUTCMonth() + 1,
+    day: tomorrow.getUTCDate(),
+    hour: 0,
+    minute: 0,
+  });
+}
+
+/** End of an auction as shown to the public (see `PublicAuctionSummary.endsAt`). */
+export function publicEndsAt(a: AuctionRow): Date | null {
+  return a.endsAt ?? descendingSchedule(configOf(a))?.endsAt ?? null;
+}
+
+/** The repository filter for a public list query. */
+function listFilter(query: PublicAuctionQuery, now: Date) {
+  return {
     statuses: LISTED_STATUSES,
     now,
     phase: query.stanje,
@@ -150,7 +175,30 @@ export async function listPublicAuctions(
     municipality: query.kraj,
     minPriceCents: query.cenaOd,
     maxPriceCents: query.cenaDo,
+    search: query.q,
+    minAreaM2: query.povrsinaOd,
+    maxAreaM2: query.povrsinaDo,
+    belowAppraisalPct: query.podCenitvijo,
+    endsBy: query.konec ? endWindowLimit(query.konec, now) : undefined,
   };
+}
+
+/** Number of listed auctions matching the filters ("Prikaži N" in the mobile filter sheet). */
+export async function countPublicAuctions(
+  ctx: ServiceContext,
+  query: PublicAuctionQuery,
+): Promise<number> {
+  return ctx.uow.repos.publicAuctions.count(listFilter(query, ctx.clock.now()));
+}
+
+export async function listPublicAuctions(
+  ctx: ServiceContext,
+  query: PublicAuctionQuery,
+  pageSize = PUBLIC_PAGE_SIZE,
+): Promise<PublicAuctionList> {
+  const repo = ctx.uow.repos.publicAuctions;
+  const now = ctx.clock.now();
+  const filter = listFilter(query, now);
 
   const [total, municipalities] = await Promise.all([
     repo.count(filter),
@@ -158,7 +206,12 @@ export async function listPublicAuctions(
   ]);
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const page = Math.min(query.stran, pageCount);
-  const rows = await repo.list(filter, pageSize, (page - 1) * pageSize);
+  const rows = await repo.list(
+    filter,
+    pageSize,
+    (page - 1) * pageSize,
+    SORT[query.razvrsti ?? 'konec'],
+  );
 
   const docs = await repo.listLotDocuments(rows.map((r) => r.lot.id));
   const coverByLot = new Map<string, string>();
@@ -178,6 +231,7 @@ export async function listPublicAuctions(
       startingPriceCents: auction.startingPriceCents,
       startsAt: auction.startsAt,
       registrationDeadline: auction.registrationDeadline,
+      endsAt: publicEndsAt(auction),
       coverPhotoId: coverByLot.get(lot.id) ?? null,
     })),
     total,
@@ -222,7 +276,7 @@ export async function getPublicAuction(
     priceDecrementCents: auction.priceDecrementCents,
     floorPriceCents: auction.floorPriceCents,
     stepDurationSec: auction.stepDurationSec,
-    endsAt: auction.endsAt ?? descendingSchedule(config)?.endsAt ?? null,
+    endsAt: publicEndsAt(auction),
     preemptionEnabled: auction.preemptionEnabled,
     publishedAt: auction.publishedAt,
     courtApprovalRef: auction.courtApprovalRef,

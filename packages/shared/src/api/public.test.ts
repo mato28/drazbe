@@ -37,6 +37,36 @@ describe('publicAuctionQuerySchema', () => {
     ).toEqual({ stran: 1 });
   });
 
+  it('parses search, sort, area, below-appraisal and end-window filters', () => {
+    expect(
+      publicAuctionQuerySchema.parse({
+        q: ' St 1234 ',
+        razvrsti: 'cena',
+        povrsinaOd: '50',
+        povrsinaDo: '120',
+        podCenitvijo: '20',
+        konec: '7dni',
+      }),
+    ).toEqual({
+      q: 'St 1234',
+      razvrsti: 'cena',
+      povrsinaOd: 50,
+      povrsinaDo: 120,
+      podCenitvijo: 20,
+      konec: '7dni',
+      stran: 1,
+    });
+    expect(
+      publicAuctionQuerySchema.parse({
+        q: '',
+        razvrsti: 'random',
+        povrsinaOd: '-1',
+        podCenitvijo: '15',
+        konec: 'jutri',
+      }),
+    ).toEqual({ stran: 1 });
+  });
+
   it('never lets DRAFT (or finished phases) through the status filter', () => {
     for (const stanje of ['DRAFT', 'ENDED', 'CANCELLED', 'PUBLISHED']) {
       expect(publicAuctionQuerySchema.parse({ stanje }).stanje).toBeUndefined();

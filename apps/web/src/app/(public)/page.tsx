@@ -50,6 +50,7 @@ const sectionGap = 'mt-[clamp(80px,10vw,128px)]';
 export default async function HomePage() {
   // Real estate is the only category so far; the design shows the next four per category.
   const list = await publicService.listPublicAuctions(serviceContext(), { stran: 1 }, 4);
+  const now = new Date();
 
   return (
     <>
@@ -107,7 +108,7 @@ export default async function HomePage() {
             <ul className="flex snap-x snap-mandatory [scrollbar-width:none] gap-4 overflow-x-auto p-0.5">
               {list.items.map((a) => (
                 <li key={a.id} className="min-w-[264px] flex-[0_0_calc((100%-48px)/4)] snap-start">
-                  <AuctionCard auction={a} />
+                  <AuctionCard auction={a} now={now} />
                 </li>
               ))}
             </ul>

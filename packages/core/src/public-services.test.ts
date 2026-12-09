@@ -284,3 +284,72 @@ describe('public list filters', () => {
     expect((await publicService.listPublicAuctions(h.ctx, q({ kraj, stran: 99 }), 2)).page).toBe(2);
   });
 });
+
+describe('public list search, sort and design filters', () => {
+  it('searches, filters by area, appraisal discount and end window, and sorts', async () => {
+    const kraj = town();
+    const make = async (lotOver: object, input: ReturnType<typeof ascendingInput>) => {
+      const s = await setup(kraj, lotOver, input);
+      await auctionService.publishAuction(h.ctx, s.trustee, s.auction.id);
+      return s;
+    };
+    // 9.000 € vs appraisal 20.000 € (55 % below), ends 10. 1.
+    const studio = await make(
+      { title: 'Garsonjera 100% prenovljena', areaM2: '30.00', appraisalValueCents: 2_000_000n },
+      ascendingInput({
+        startingPriceCents: 900_000n,
+        bidIncrementCents: 10_000n,
+        depositCents: 90_000n,
+      }),
+    );
+    // 12.000 € vs appraisal 12.000 € (not below), ends 4. 1.
+    const house = await make(
+      { title: 'Hiša z vrtom', areaM2: '150.00', appraisalValueCents: 1_200_000n },
+      ascendingInput({
+        startingPriceCents: 1_200_000n,
+        bidIncrementCents: 10_000n,
+        depositCents: 120_000n,
+        registrationDeadline: new Date('2030-01-03T09:00:00Z'),
+        startsAt: new Date('2030-01-04T09:00:00Z'),
+        endsAt: new Date('2030-01-04T10:00:00Z'),
+      }),
+    );
+    // Descending 100.000 € -> 70.000 € (appraisal 185.000 €), ladder ends today 10:07 UTC.
+    const today = await make(
+      {},
+      descendingInput({
+        registrationDeadline: new Date('2030-01-02T09:00:00Z'),
+        startsAt: new Date('2030-01-02T10:00:00Z'),
+      }),
+    );
+
+    const list = (over: Partial<PublicAuctionQuery>) =>
+      publicService.listPublicAuctions(h.ctx, q({ kraj, ...over }));
+    const ids = async (over: Partial<PublicAuctionQuery>) =>
+      (await list(over)).items.map((i) => i.id);
+    const [S, H, T] = [studio.auction.id, house.auction.id, today.auction.id];
+
+    // Default order: soonest end first (a descending auction ends at the end of its ladder).
+    expect(await ids({})).toEqual([T, H, S]);
+    expect((await list({})).items[0]?.endsAt?.toISOString()).toBe('2030-01-02T10:07:00.000Z');
+
+    expect(await ids({ q: 'garsonjera' })).toEqual([S]);
+    expect(await ids({ q: house.case.caseNumber })).toEqual([H]);
+    expect(await ids({ q: '100%' })).toEqual([S]); // % is a literal character
+    expect(await ids({ q: '%' })).toEqual([S]);
+    expect(await ids({ q: '_' })).toEqual([]);
+
+    expect(await ids({ povrsinaOd: 100 })).toEqual([H]);
+    expect(await ids({ povrsinaDo: 60 })).toEqual([T, S]);
+    expect(await ids({ podCenitvijo: 50 })).toEqual([S]);
+    expect(await ids({ podCenitvijo: 20 })).toEqual([T, S]);
+
+    // NOW is 2. 1. 2030 09:00 in Ljubljana: "danes" ends at midnight, "7 dni" on 9. 1.
+    expect(await ids({ konec: 'danes' })).toEqual([T]);
+    expect(await ids({ konec: '7dni' })).toEqual([T, H]);
+
+    expect(await ids({ razvrsti: 'cena' })).toEqual([S, H, T]);
+    expect((await list({ q: 'garsonjera' })).total).toBe(1);
+    expect(await publicService.countPublicAuctions(h.ctx, q({ kraj, konec: '7dni' }))).toBe(2);
+  });
+});

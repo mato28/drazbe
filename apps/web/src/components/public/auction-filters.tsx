@@ -1,18 +1,28 @@
 'use client';
 
 import {
+  BELOW_APPRAISAL_STEPS,
   LISTED_PHASES,
   PROPERTY_KIND_LABEL,
   PROPERTY_KINDS,
   PUBLIC_PHASE_LABEL,
+  PUBLIC_SORT_LABEL,
+  PUBLIC_SORTS,
+  publicAuctionCountSchema,
 } from '@domik/shared';
-import { ChevronDown, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowUpDown, ChevronDown, SlidersHorizontal, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Segmented } from '@/components/ui/segmented';
 import { cn } from '@/lib/utils';
-import { activeChips, type FilterValues, filtersHref } from './filter-values';
+import {
+  activeChips,
+  END_WINDOW_LABEL,
+  type FilterValues,
+  filtersHref,
+  filtersQuery,
+} from './filter-values';
 
 type SetValue = (key: keyof FilterValues, value: string | undefined, commit?: boolean) => void;
 
@@ -57,6 +67,7 @@ function RangeBox({
   caption,
   value,
   placeholder,
+  unit,
   onChange,
   onCommit,
 }: {
@@ -64,6 +75,7 @@ function RangeBox({
   caption: string;
   value: string | undefined;
   placeholder: string;
+  unit: string;
   onChange: (v: string) => void;
   onCommit: () => void;
 }) {
@@ -73,13 +85,15 @@ function RangeBox({
       className="block rounded-lg border border-border bg-card px-3 py-2 focus-within:border-brand"
     >
       <span className="block text-xs text-subtle">{caption}</span>
-      <span className="flex items-baseline gap-1 text-[15px] font-semibold">
+      <span className="relative flex items-baseline gap-1 text-[15px] font-semibold">
+        {/* Shown as text, not a placeholder, so "Brez omejitve" can wrap in a narrow box. */}
+        {!value && placeholder && <span aria-hidden>{placeholder}</span>}
         <input
           id={id}
           inputMode="numeric"
           pattern="[0-9]*"
           value={value ? value.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ''}
-          placeholder={placeholder}
+          aria-description={!value && placeholder ? placeholder : undefined}
           onChange={(e) => {
             onChange(e.target.value.replace(/\D/g, ''));
           }}
@@ -90,9 +104,14 @@ function RangeBox({
               onCommit();
             }
           }}
-          className="[field-sizing:content] max-w-full min-w-[2ch] bg-transparent num outline-none placeholder:font-medium placeholder:text-subtle"
+          className={cn(
+            'bg-transparent num outline-none',
+            !value && placeholder
+              ? 'absolute inset-0 w-full'
+              : '[field-sizing:content] max-w-full min-w-[2ch]',
+          )}
         />
-        {value && <span aria-hidden>€</span>}
+        {value && <span aria-hidden>{unit}</span>}
       </span>
     </label>
   );
@@ -115,6 +134,26 @@ function FilterFields({
       ? [values.kraj, ...municipalities]
       : municipalities;
 
+  const range = (
+    key: 'cenaOd' | 'cenaDo' | 'povrsinaOd' | 'povrsinaDo',
+    caption: string,
+    unit: string,
+  ) => (
+    <RangeBox
+      id={`${idPrefix}-${key}`}
+      caption={caption}
+      value={values[key]}
+      placeholder={caption === 'Do' ? 'Brez omejitve' : ''}
+      unit={unit}
+      onChange={(v) => {
+        set(key, v || undefined);
+      }}
+      onCommit={() => {
+        set(key, values[key], true);
+      }}
+    />
+  );
+
   return (
     <div className="flex flex-col gap-[26px]">
       <div className="flex flex-col gap-4 rounded-[16px] bg-page p-4">
@@ -134,34 +173,19 @@ function FilterFields({
             ))}
           </div>
         </div>
+        <div>
+          <div className="mb-2.5 text-[13px] font-semibold text-subtle">Površina</div>
+          <div className="grid grid-cols-2 gap-2">
+            {range('povrsinaOd', 'Od', 'm²')}
+            {range('povrsinaDo', 'Do', 'm²')}
+          </div>
+        </div>
       </div>
 
       <Group title="Cena">
         <div className="grid grid-cols-2 gap-2">
-          <RangeBox
-            id={`${idPrefix}-cenaOd`}
-            caption="Od"
-            value={values.cenaOd}
-            placeholder=""
-            onChange={(v) => {
-              set('cenaOd', v || undefined);
-            }}
-            onCommit={() => {
-              set('cenaOd', values.cenaOd, true);
-            }}
-          />
-          <RangeBox
-            id={`${idPrefix}-cenaDo`}
-            caption="Do"
-            value={values.cenaDo}
-            placeholder=""
-            onChange={(v) => {
-              set('cenaDo', v || undefined);
-            }}
-            onCommit={() => {
-              set('cenaDo', values.cenaDo, true);
-            }}
-          />
+          {range('cenaOd', 'Od', '€')}
+          {range('cenaDo', 'Do', '€')}
         </div>
       </Group>
 
@@ -191,6 +215,36 @@ function FilterFields({
             className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-subtle"
           />
         </label>
+      </Group>
+
+      <Group title="Pod cenitvijo">
+        <Segmented
+          label="Pod cenitvijo"
+          size="sm"
+          value={values.podCenitvijo ?? ''}
+          onChange={(v) => {
+            set('podCenitvijo', v || undefined, true);
+          }}
+          options={[
+            { value: '', label: 'Vse' },
+            ...BELOW_APPRAISAL_STEPS.map((p) => ({ value: p, label: `${p} %+` })),
+          ]}
+        />
+      </Group>
+
+      <Group title="Konec dražbe">
+        <Segmented
+          label="Konec dražbe"
+          size="sm"
+          value={values.konec ?? ''}
+          onChange={(v) => {
+            set('konec', v || undefined, true);
+          }}
+          options={[
+            ...Object.entries(END_WINDOW_LABEL).map(([value, label]) => ({ value, label })),
+            { value: '', label: 'Kadarkoli' },
+          ]}
+        />
       </Group>
 
       <Group title="Status">
@@ -228,6 +282,9 @@ function FilterFields({
   );
 }
 
+/** Filters cleared, but the search text and the sort order kept. */
+const cleared = (v: FilterValues): FilterValues => ({ q: v.q, razvrsti: v.razvrsti });
+
 /** Desktop sidebar: every change updates the results at once. */
 export function FilterSidebar({
   values: initial,
@@ -255,7 +312,11 @@ export function FilterSidebar({
     <aside className="hidden w-[280px] shrink-0 rounded-3xl border border-border bg-card p-[22px] min-[860px]:block">
       <div className="mb-[22px] flex items-baseline justify-between">
         <h2 className="text-lg font-bold">Filtri</h2>
-        <Link href="/drazbe" scroll={false} className="text-[13px] font-semibold inline-link">
+        <Link
+          href={filtersHref(cleared(initial))}
+          scroll={false}
+          className="text-[13px] font-semibold inline-link"
+        >
           Počisti
         </Link>
       </div>
@@ -268,14 +329,40 @@ export function FilterSidebar({
 export function MobileFilters({
   values: applied,
   municipalities,
+  total,
 }: {
   values: FilterValues;
   municipalities: string[];
+  /** Matches for the applied filters; the sheet re-counts as the filters change. */
+  total: number;
 }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [values, setValues] = useState(applied);
+  const [matches, setMatches] = useState<number | null>(total);
   const count = activeChips(applied).length;
+  const query = filtersQuery(values);
+  const appliedQuery = filtersQuery(applied);
+
+  useEffect(() => {
+    if (query === appliedQuery) return;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => {
+      fetch(`/api/public/auctions/count?${query}`, { signal: ctrl.signal })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then((json: unknown) => {
+          setMatches(publicAuctionCountSchema.parse(json).total);
+        })
+        .catch(() => {
+          if (!ctrl.signal.aborted) setMatches(null);
+        });
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [query, appliedQuery]);
+  const shown = query === appliedQuery ? total : matches;
 
   useEffect(() => {
     const d = dialog.current;
@@ -339,7 +426,7 @@ export function MobileFilters({
             <button
               type="button"
               onClick={() => {
-                setValues({});
+                setValues(cleared(values));
               }}
               className="px-2 py-3.5 text-[15px] font-semibold underline underline-offset-4"
             >
@@ -353,7 +440,7 @@ export function MobileFilters({
               }}
               className="flex-1 rounded-lg bg-ink p-4 text-base font-semibold text-white"
             >
-              Prikaži dražbe
+              {shown === null ? 'Prikaži dražbe' : `Prikaži ${shown} ${drazbPlural(shown)}`}
             </button>
           </div>
         </div>
@@ -388,5 +475,63 @@ export function ActiveFilterChips({ values }: { values: FilterValues }) {
         Počisti vse
       </Link>
     </div>
+  );
+}
+
+/** "Prikaži 1 dražbo / 2 dražbi / 3 dražbe / 5 dražb" (Slovenian accusative). */
+function drazbPlural(n: number): string {
+  const r = n % 100;
+  if (r === 1) return 'dražbo';
+  if (r === 2) return 'dražbi';
+  if (r === 3 || r === 4) return 'dražbe';
+  return 'dražb';
+}
+
+/**
+ * Sort order. Desktop: a plain select ("Najprej se končajo"); mobile: a "Razvrsti" button
+ * with the native picker on top of it.
+ */
+export function SortSelect({ values, compact }: { values: FilterValues; compact?: boolean }) {
+  const router = useRouter();
+  const current = values.razvrsti ?? 'konec';
+  const select = (
+    <select
+      aria-label="Razvrsti"
+      value={current}
+      onChange={(e) => {
+        const v = e.target.value;
+        router.replace(filtersHref({ ...values, razvrsti: v === 'konec' ? undefined : v }), {
+          scroll: false,
+        });
+      }}
+      className={cn(
+        compact
+          ? 'absolute inset-0 cursor-pointer opacity-0'
+          : 'appearance-none rounded-lg border border-border bg-card py-2.5 pr-9 pl-4 text-sm font-semibold outline-none focus-visible:border-brand',
+      )}
+    >
+      {PUBLIC_SORTS.map((s) => (
+        <option key={s} value={s}>
+          {PUBLIC_SORT_LABEL[s]}
+        </option>
+      ))}
+    </select>
+  );
+  if (compact)
+    return (
+      <span className="relative flex flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-card p-3 text-[15px] font-semibold focus-within:border-brand">
+        <ArrowUpDown className="size-4" aria-hidden />
+        Razvrsti
+        {select}
+      </span>
+    );
+  return (
+    <span className="relative">
+      {select}
+      <ChevronDown
+        aria-hidden
+        className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2"
+      />
+    </span>
   );
 }

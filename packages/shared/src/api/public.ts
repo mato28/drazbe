@@ -27,11 +27,33 @@ export const LISTED_PHASES = ['REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'LIVE'
 
 export const PUBLIC_PAGE_SIZE = 12;
 
+/** List order ("Najprej se končajo" is the default when absent). */
+export const PUBLIC_SORTS = ['konec', 'cena', 'novo'] as const;
+export type PublicSort = (typeof PUBLIC_SORTS)[number];
+export const PUBLIC_SORT_LABEL: Record<PublicSort, string> = {
+  konec: 'Najprej se končajo',
+  cena: 'Najnižja cena',
+  novo: 'Najnovejše',
+};
+
+/** "Pod cenitvijo": starting price at least this many % below the appraised value. */
+export const BELOW_APPRAISAL_STEPS = ['10', '20', '30'] as const;
+
+/** "Konec dražbe": ends by the end of today, or within 7 days. */
+export const END_WINDOWS = ['danes', '7dni'] as const;
+export type EndWindow = (typeof END_WINDOWS)[number];
+
 const wholeEuros = z
   .string()
   .trim()
   .regex(/^\d{1,12}$/)
   .transform((v) => BigInt(v) * 100n);
+
+const wholeNumber = z
+  .string()
+  .trim()
+  .regex(/^\d{1,7}$/)
+  .transform(Number);
 
 /**
  * Query string of the public auction list (Slovenian parameter names).
@@ -45,6 +67,17 @@ export const publicAuctionQuerySchema = z.object({
   stanje: z.enum(LISTED_PHASES).optional().catch(undefined),
   cenaOd: wholeEuros.optional().catch(undefined),
   cenaDo: wholeEuros.optional().catch(undefined),
+  /** Free text: lot title, town or the court case number (opravilna št.). */
+  q: z.string().trim().min(1).max(100).optional().catch(undefined),
+  razvrsti: z.enum(PUBLIC_SORTS).optional().catch(undefined),
+  povrsinaOd: wholeNumber.optional().catch(undefined),
+  povrsinaDo: wholeNumber.optional().catch(undefined),
+  podCenitvijo: z.enum(BELOW_APPRAISAL_STEPS).transform(Number).optional().catch(undefined),
+  konec: z.enum(END_WINDOWS).optional().catch(undefined),
   stran: z.coerce.number().int().min(1).max(10_000).catch(1),
 });
 export type PublicAuctionQuery = z.infer<typeof publicAuctionQuerySchema>;
+
+/** GET /api/public/auctions/count — matches for the current list filters. */
+export const publicAuctionCountSchema = z.object({ total: z.number().int().min(0) });
+export type PublicAuctionCount = z.infer<typeof publicAuctionCountSchema>;

@@ -1,4 +1,19 @@
-import { and, asc, count, eq, gt, gte, inArray, isNotNull, lte, or, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  gte,
+  ilike,
+  inArray,
+  isNotNull,
+  lte,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { type Executor } from '../client';
 import { auctions, documents, insolvencyCases, lots, trustees } from '../schema';
 
@@ -19,7 +34,26 @@ export interface PublicAuctionFilter {
   municipality?: string | undefined;
   minPriceCents?: bigint | undefined;
   maxPriceCents?: bigint | undefined;
+  /** Case-insensitive match on lot title, town or case number. */
+  search?: string | undefined;
+  minAreaM2?: number | undefined;
+  maxAreaM2?: number | undefined;
+  /** Starting price at least this many % below the appraised value. */
+  belowAppraisalPct?: number | undefined;
+  /** The auction ends (or, if descending, would end at the floor) by this instant. */
+  endsBy?: Date | undefined;
 }
+
+export type PublicAuctionSort = 'ENDS_SOON' | 'NEWEST' | 'PRICE_ASC';
+
+/**
+ * When the auction ends: `ends_at`, or for a descending auction without one the end of its
+ * price ladder (same formula as core `descendingSchedule`: ceil(range / decrement) + 1 steps).
+ */
+const effectiveEnd = sql<Date>`coalesce(${auctions.endsAt}, ${auctions.startsAt} + make_interval(secs => ${auctions.stepDurationSec} * (ceil((${auctions.startingPriceCents} - ${auctions.floorPriceCents})::numeric / nullif(${auctions.priceDecrementCents}, 0)) + 1)))`;
+
+/** `%` and `_` in user input are literal characters, not wildcards. */
+const likePattern = (text: string) => `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
 function phaseCondition(phase: PublicListPhase, now: Date): SQL | undefined {
   switch (phase) {
@@ -49,8 +83,27 @@ function where(f: PublicAuctionFilter): SQL | undefined {
     f.municipality ? eq(lots.municipality, f.municipality) : undefined,
     f.minPriceCents !== undefined ? gte(auctions.startingPriceCents, f.minPriceCents) : undefined,
     f.maxPriceCents !== undefined ? lte(auctions.startingPriceCents, f.maxPriceCents) : undefined,
+    f.search
+      ? or(
+          ilike(lots.title, likePattern(f.search)),
+          ilike(lots.municipality, likePattern(f.search)),
+          ilike(insolvencyCases.caseNumber, likePattern(f.search)),
+        )
+      : undefined,
+    f.minAreaM2 !== undefined ? gte(lots.areaM2, String(f.minAreaM2)) : undefined,
+    f.maxAreaM2 !== undefined ? lte(lots.areaM2, String(f.maxAreaM2)) : undefined,
+    f.belowAppraisalPct !== undefined
+      ? sql`${lots.appraisalValueCents} > 0 and ${auctions.startingPriceCents} * 100 <= ${lots.appraisalValueCents} * ${100 - f.belowAppraisalPct}`
+      : undefined,
+    f.endsBy ? sql`${effectiveEnd} <= ${f.endsBy.toISOString()}::timestamptz` : undefined,
   );
 }
+
+const ORDER: Record<PublicAuctionSort, SQL[]> = {
+  ENDS_SOON: [sql`${effectiveEnd} asc nulls last`, asc(auctions.id)],
+  NEWEST: [desc(auctions.publishedAt), asc(auctions.id)],
+  PRICE_ASC: [asc(auctions.startingPriceCents), asc(auctions.id)],
+};
 
 /** Read-only queries behind the public pages. Joins are explicit so nothing leaks by accident. */
 export function publicAuctionsRepository(db: Executor) {
@@ -63,10 +116,15 @@ export function publicAuctionsRepository(db: Executor) {
       .innerJoin(trustees, eq(insolvencyCases.trusteeId, trustees.id));
 
   return {
-    async list(filter: PublicAuctionFilter, limit: number, offset: number) {
+    async list(
+      filter: PublicAuctionFilter,
+      limit: number,
+      offset: number,
+      sort: PublicAuctionSort = 'ENDS_SOON',
+    ) {
       return base()
         .where(where(filter))
-        .orderBy(asc(auctions.startsAt), asc(auctions.id))
+        .orderBy(...ORDER[sort])
         .limit(limit)
         .offset(offset);
     },
@@ -76,6 +134,7 @@ export function publicAuctionsRepository(db: Executor) {
         .select({ n: count() })
         .from(auctions)
         .innerJoin(lots, eq(auctions.lotId, lots.id))
+        .innerJoin(insolvencyCases, eq(lots.caseId, insolvencyCases.id))
         .where(where(filter));
       return row?.n ?? 0;
     },
