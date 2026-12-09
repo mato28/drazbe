@@ -1,5 +1,8 @@
 # DESIGN.md — Domik design system
 
+> **Superseded for visuals by `design/HANDOFF.md` (Slobid redesign, v3).** Font, colours, radii,
+> logo and copy rules there win over the tokens below; the principles in §1 still apply.
+
 Design direction: **"Calm institutional"** — serious and trustworthy like a bank or court,
 modern and clear like a good property portal. The opposite of the bureaucratic state portals.
 

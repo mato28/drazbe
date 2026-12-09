@@ -1,19 +1,15 @@
-import { Gavel } from 'lucide-react';
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { SignOutButton } from '@/components/auth/sign-out-button';
+import { SiteHeader } from '@/components/site/site-header';
+import { Avatar, Logo } from '@/components/site/logo';
 import { type SessionUser } from '@/server/session';
+import { AreaNav, type AreaNavItem } from './area-nav';
 
-const NAV: Record<SessionUser['role'], { href: string; label: string }[]> = {
-  ADMIN: [],
+const NAV: Record<'ADMIN' | 'TRUSTEE', AreaNavItem[]> = {
+  ADMIN: [{ href: '/admin', label: 'Administracija', icon: 'building' }],
   TRUSTEE: [
-    { href: '/upravitelj', label: 'Postopki in dražbe' },
-    { href: '/upravitelj/placila', label: 'Uvoz izpiska' },
-  ],
-  BIDDER: [
-    { href: '/drazitelj', label: 'Moje prijave' },
-    { href: '/drazitelj/profil', label: 'Moji podatki' },
-    { href: '/drazbe', label: 'Dražbe' },
+    { href: '/upravitelj', label: 'Stečajni dolžniki', icon: 'building', exact: true },
+    { href: '/upravitelj/placila', label: 'Uvoz izpiska', icon: 'file' },
   ],
 };
 
@@ -23,38 +19,44 @@ const ROLE_LABEL: Record<SessionUser['role'], string> = {
   BIDDER: 'Dražitelj',
 };
 
+/** Trustee/admin portal: white left menu on desktop, top bar on small screens. */
 export function AreaShell({ user, children }: { user: SessionUser; children: ReactNode }) {
+  if (user.role === 'BIDDER') return <BidderShell>{children}</BidderShell>;
   return (
-    <div className="min-h-dvh">
-      <header className="border-b">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
-          <div className="flex items-center gap-1 sm:gap-4">
-            <Link href="/" className="flex items-center gap-2 font-medium">
-              <Gavel className="size-5" aria-hidden />
-              Domik
-            </Link>
-            <nav aria-label="Navigacija" className="flex items-center">
-              {NAV[user.role].map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className="rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
-                >
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
+    <div className="min-h-dvh num lg:flex">
+      <aside className="flex flex-col gap-4 border-b border-border bg-card px-4 py-4 lg:sticky lg:top-0 lg:h-dvh lg:w-[248px] lg:shrink-0 lg:gap-7 lg:border-r lg:border-b-0 lg:py-[22px]">
+        <div className="flex items-center justify-between gap-3 px-2 lg:block">
+          <div>
+            <Logo className="text-[22px]" />
+            <div className="mt-1 text-xs text-subtle">Portal upravitelja</div>
           </div>
-          <div className="flex items-center gap-3">
-            <div className="hidden text-right text-sm sm:block">
-              <div className="font-medium">{user.name}</div>
-              <div className="text-muted-foreground">{ROLE_LABEL[user.role]}</div>
-            </div>
+          <div className="lg:hidden">
             <SignOutButton />
           </div>
         </div>
-      </header>
-      <main className="mx-auto max-w-5xl px-4 py-10">{children}</main>
+        <AreaNav items={NAV[user.role]} />
+        <div className="mt-auto hidden items-center gap-2.5 p-2 lg:flex">
+          <Avatar name={user.name} className="size-9 text-sm" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold">{user.name}</span>
+            <span className="block text-xs text-subtle">{ROLE_LABEL[user.role]}</span>
+          </span>
+          <SignOutButton iconOnly />
+        </div>
+      </aside>
+      <main className="min-w-0 flex-1 px-[clamp(16px,4vw,40px)] py-8">{children}</main>
+    </div>
+  );
+}
+
+/** Bidder area: the public header (signed-in variant) above the account content. */
+function BidderShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="min-h-dvh num">
+      <SiteHeader />
+      <main className="mx-auto max-w-[1120px] px-[clamp(16px,4vw,40px)] pt-10 pb-24">
+        {children}
+      </main>
     </div>
   );
 }

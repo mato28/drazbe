@@ -8,7 +8,7 @@ import { SITE_DESCRIPTION, SITE_TAGLINE } from '@/lib/site';
 import { serviceContext } from '@/server/services';
 
 export const metadata: Metadata = {
-  title: { absolute: `Domik — ${SITE_TAGLINE}` },
+  title: { absolute: `Slobid — ${SITE_TAGLINE}` },
   description: SITE_DESCRIPTION,
   alternates: { canonical: '/' },
 };

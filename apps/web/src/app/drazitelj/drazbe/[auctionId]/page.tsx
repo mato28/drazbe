@@ -402,7 +402,7 @@ export default async function AuctionRegistrationPage({
               </div>
               <p className="text-xs text-muted-foreground">
                 Plačilo potrdi upravitelj po prejemu na račun, kar lahko traja dan ali dva.
-                Platforma Domik denarja ne sprejema.
+                Platforma Slobid denarja ne sprejema.
               </p>
             </>
           )}

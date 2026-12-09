@@ -1,9 +1,11 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
-@custom-variant dark (&:is(.dark *));
-
+/* Slobid design tokens — see design/HANDOFF.md §5. */
 @theme inline {
+  --font-sans: var(--font-host-grotesk), system-ui, sans-serif;
+
+  /* shadcn/ui semantic tokens */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -22,53 +24,60 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+
+  /* Slobid palette */
+  --color-ink: #0b1020;
+  --color-ink-2: #3b4256; /* muted UI text */
+  --color-body: #5b6376; /* body grey */
+  --color-subtle: #6b7385; /* secondary text */
+  --color-page: #f6f7f9;
+  --color-divider: #eceef2;
+  --color-hover: #f1f3f7;
+  --color-brand: #5b67ff;
+  --color-brand-hover: #4a56f0;
+  --color-brand-tint: #eef0ff;
+  --color-link: #3e4be0;
+  --color-link-hover: #2b36b8;
+  --color-success: #15803d;
+  --color-success-bg: #eaf8ef;
+  --color-warning: #b45309;
+  --color-warning-bg: #fff4e5;
+  --color-danger: #b42318;
+  --color-danger-bg: #fdecec;
+  --color-hot: #d9480f;
+  --color-placeholder: #e9ecf2;
+
+  /* Buttons/inputs 10–12 px, cards 18–20 px. */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --radius-2xl: 18px;
+  --radius-3xl: 20px;
+
+  --shadow-panel: 0 12px 32px -12px rgb(11 16 32 / 0.18);
+  --shadow-segment: 0 1px 2px rgb(11 16 32 / 0.1);
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-}
-
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --background: #f6f7f9;
+  --foreground: #0b1020;
+  --card: #ffffff;
+  --card-foreground: #0b1020;
+  --popover: #ffffff;
+  --popover-foreground: #0b1020;
+  --primary: #5b67ff;
+  --primary-foreground: #ffffff;
+  --secondary: #eceef2;
+  --secondary-foreground: #0b1020;
+  --muted: #eceef2;
+  --muted-foreground: #6b7385;
+  --accent: #f1f3f7;
+  --accent-foreground: #0b1020;
+  --destructive: #b42318;
+  --border: #e4e7ec;
+  --input: #d4d8e0;
+  --ring: #5b67ff;
 }
 
 @layer base {
@@ -77,5 +86,20 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
+  }
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@utility num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Inline text links in body copy. */
+@utility text-link {
+  color: var(--color-link);
+  &:hover {
+    color: var(--color-link-hover);
   }
 }

@@ -3,13 +3,13 @@ import type * as React from 'react';
 
 import { cn } from '@/lib/utils';
 
-const alertVariants = cva('rounded-lg border px-4 py-3 text-sm', {
+const alertVariants = cva('rounded-xl border px-4 py-3 text-sm', {
   variants: {
     variant: {
       default: 'bg-card text-card-foreground',
-      warning: 'border-amber-300 bg-amber-50 text-amber-950',
-      destructive: 'border-destructive/30 bg-destructive/10 text-destructive',
-      success: 'border-emerald-300 bg-emerald-50 text-emerald-950',
+      warning: 'border-transparent bg-warning-bg text-warning',
+      destructive: 'border-transparent bg-danger-bg text-danger',
+      success: 'border-transparent bg-success-bg text-success',
     },
   },
   defaultVariants: { variant: 'default' },

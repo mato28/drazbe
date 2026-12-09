@@ -43,10 +43,10 @@ export function ConfirmDialog({
         e.preventDefault();
         if (!pending) onCancel();
       }}
-      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-xl border bg-background p-0 text-foreground shadow-xl backdrop:bg-black/50"
+      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-3xl border bg-card p-0 text-foreground shadow-panel backdrop:bg-ink/40"
     >
-      <div className="grid gap-4 p-5">
-        <h2 id="confirm-dialog-title" className="text-lg font-semibold">
+      <div className="grid gap-4 p-6">
+        <h2 id="confirm-dialog-title" className="text-xl font-bold tracking-tight">
           {title}
         </h2>
         <div className="grid gap-3 text-sm">{children}</div>

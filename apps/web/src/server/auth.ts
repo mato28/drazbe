@@ -11,7 +11,7 @@ const OTP_EXPIRES_IN_SEC = 10 * 60;
 function createAuth() {
   const config = serverConfig();
   return betterAuth({
-    appName: 'Domik',
+    appName: 'Slobid',
     baseURL: config.APP_URL,
     secret: config.BETTER_AUTH_SECRET,
     database: drizzleAdapter(dbHandle().db, {

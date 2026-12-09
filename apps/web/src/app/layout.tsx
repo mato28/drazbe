@@ -1,7 +1,15 @@
 import type { Metadata, Viewport } from 'next';
+import { Host_Grotesk } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE } from '@/lib/site';
 import './globals.css';
+
+const hostGrotesk = Host_Grotesk({
+  subsets: ['latin', 'latin-ext'],
+  weight: ['400', '500', '600', '700', '800'],
+  variable: '--font-host-grotesk',
+  display: 'swap',
+});
 
 // Resolved per request so absolute URLs (canonical, Open Graph) use the deployed APP_URL.
 export function generateMetadata(): Metadata {
@@ -18,17 +26,25 @@ export function generateMetadata(): Metadata {
       description: SITE_DESCRIPTION,
     },
     formatDetection: { telephone: false },
+    icons: {
+      icon: [
+        { url: '/favicon.ico', sizes: '48x48' },
+        { url: '/favicon.svg', type: 'image/svg+xml' },
+      ],
+      apple: '/apple-touch-icon.png',
+    },
   };
 }
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  themeColor: '#FFFFFF',
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="sl">
+    <html lang="sl" className={hostGrotesk.variable}>
       <body className="min-h-dvh font-sans">{children}</body>
     </html>
   );
