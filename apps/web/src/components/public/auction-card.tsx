@@ -1,21 +1,37 @@
 import { type PublicAuctionSummary } from '@domik/core';
-import {
-  AUCTION_TYPE_LABEL,
-  formatCents,
-  formatDateTime,
-  PROPERTY_KIND_LABEL,
-} from '@domik/shared';
-import { Building2, CalendarClock, MapPin } from 'lucide-react';
+import { PUBLIC_PHASE_LABEL } from '@domik/shared';
 import Link from 'next/link';
-import { formatArea, publicDocumentUrl } from '@/lib/site';
-import { PhaseBadge } from './phase-badge';
+import { formatDayMonth, formatEuros } from '@/lib/format';
+import { publicDocumentUrl } from '@/lib/site';
+import { cn } from '@/lib/utils';
+
+/** Small white label on the photo: "V teku" (accent) or "Začne 15. 12." (grey). */
+function TimeLabel({ auction: a }: { auction: PublicAuctionSummary }) {
+  const live = a.phase === 'LIVE';
+  const upcoming = a.phase === 'REGISTRATION_OPEN' || a.phase === 'REGISTRATION_CLOSED';
+  const text = live
+    ? 'V teku'
+    : upcoming
+      ? `Začne ${formatDayMonth(a.startsAt)}`
+      : PUBLIC_PHASE_LABEL[a.phase];
+  return (
+    <span
+      className={cn(
+        'absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-sm bg-card px-[9px] py-[5px] text-xs font-semibold',
+        live ? 'text-link' : 'text-subtle',
+      )}
+    >
+      <span aria-hidden className="size-1.5 rounded-full bg-current" />
+      {text}
+    </span>
+  );
+}
 
 export function AuctionCard({ auction: a }: { auction: PublicAuctionSummary }) {
-  const area = formatArea(a.areaM2);
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-md">
-      <div className="relative aspect-[4/3] bg-muted">
-        {a.coverPhotoId ? (
+    <article className="group relative flex h-full flex-col rounded-2xl border border-border bg-card p-2 transition-colors hover:border-input">
+      <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-placeholder">
+        {a.coverPhotoId && (
           // eslint-disable-next-line @next/next/no-img-element -- served via a signed-URL redirect
           <img
             src={publicDocumentUrl(a.coverPhotoId)}
@@ -23,47 +39,17 @@ export function AuctionCard({ auction: a }: { auction: PublicAuctionSummary }) {
             loading="lazy"
             className="size-full object-cover"
           />
-        ) : (
-          <div className="flex size-full items-center justify-center text-muted-foreground/50">
-            <Building2 className="size-12" aria-hidden />
-          </div>
         )}
-        <div className="absolute top-3 left-3">
-          <PhaseBadge phase={a.phase} />
-        </div>
+        <TimeLabel auction={a} />
       </div>
-      <div className="flex flex-1 flex-col gap-3 p-4">
-        <div>
-          <p className="text-xs text-muted-foreground">
-            {PROPERTY_KIND_LABEL[a.propertyKind]}
-            {area && ` · ${area}`}
-          </p>
-          <h3 className="mt-0.5 leading-snug font-semibold">
-            <Link href={`/drazbe/${a.id}`} className="after:absolute after:inset-0">
-              {a.title}
-            </Link>
-          </h3>
-        </div>
-        <dl className="grid gap-1 text-sm text-muted-foreground">
-          {a.municipality && (
-            <div className="flex items-center gap-1.5">
-              <MapPin className="size-4 shrink-0" aria-hidden />
-              <dt className="sr-only">Kraj</dt>
-              <dd>{a.municipality}</dd>
-            </div>
-          )}
-          <div className="flex items-center gap-1.5">
-            <CalendarClock className="size-4 shrink-0" aria-hidden />
-            <dt className="sr-only">Začetek dražbe</dt>
-            <dd>{formatDateTime(a.startsAt)}</dd>
-          </div>
-        </dl>
-        <div className="mt-auto border-t pt-3">
-          <p className="text-xs text-muted-foreground">
-            Izklicna cena · {AUCTION_TYPE_LABEL[a.type]}
-          </p>
-          <p className="text-lg font-semibold">{formatCents(a.startingPriceCents)}</p>
-        </div>
+      <div className="flex flex-1 flex-col px-2 pt-3 pb-1.5">
+        <h3 className="text-base leading-snug font-semibold">
+          <Link href={`/drazbe/${a.id}`} className="after:absolute after:inset-0">
+            {a.title}
+          </Link>
+        </h3>
+        {a.municipality && <p className="mt-0.5 text-[13px] text-subtle">{a.municipality}</p>}
+        <p className="mt-3 text-xl font-bold num">{formatEuros(a.startingPriceCents)}</p>
       </div>
     </article>
   );
