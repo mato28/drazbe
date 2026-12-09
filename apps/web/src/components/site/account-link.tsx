@@ -91,8 +91,12 @@ export function AccountNav({ nav }: { nav: readonly NavItem[] }) {
         {open ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
       </button>
       {open && (
+        // In-page links (#kako) keep the pathname, so a tap on any link closes the menu explicitly.
         <nav
           aria-label="Glavna navigacija"
+          onClick={(e) => {
+            if ((e.target as HTMLElement).closest('a')) setOpenOn(null);
+          }}
           className="absolute inset-x-0 top-full flex flex-col gap-1 border-b border-divider bg-card px-5 pt-2 pb-5 md:hidden"
         >
           {links}

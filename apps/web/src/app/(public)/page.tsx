@@ -1,11 +1,13 @@
 import { publicService } from '@domik/core';
-import { FileCheck2, Gavel, ShieldCheck } from 'lucide-react';
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
 import { AuctionCard } from '@/components/public/auction-card';
 import { Button } from '@/components/ui/button';
-import { SITE_DESCRIPTION, SITE_TAGLINE } from '@/lib/site';
+import { DEMO_REQUEST_HREF, SITE_DESCRIPTION, SITE_TAGLINE } from '@/lib/site';
+import { cn } from '@/lib/utils';
 import { serviceContext } from '@/server/services';
+import hero from '../../../public/hero.jpg';
 
 export const metadata: Metadata = {
   title: { absolute: `Slobid — ${SITE_TAGLINE}` },
@@ -13,85 +15,190 @@ export const metadata: Metadata = {
   alternates: { canonical: '/' },
 };
 
-const FEATURES = [
+const STEPS = [
+  { title: 'Odprite račun', text: 'Potrdite identiteto enkrat, nato dražite na vseh dražbah.' },
+  { title: 'Plačajte varščino', text: 'Neposredno na stečajni račun. Če ne zmagate, se vrne.' },
   {
-    icon: FileCheck2,
-    title: 'Vsa dokumentacija na enem mestu',
-    text: 'Izpisek iz zemljiške knjige, cenitveno poročilo, fotografije in pogoji prodaje so objavljeni ob vsaki dražbi.',
+    title: 'Dražite v živo',
+    text: 'Ponudbe v realnem času. Pozna ponudba podaljša dražbo za 2 minuti.',
   },
   {
-    icon: ShieldCheck,
-    title: 'Preverjeni dražitelji',
-    text: 'Dražijo lahko le dražitelji s potrjeno identiteto in plačano varščino. Med seboj so anonimni.',
-  },
-  {
-    icon: Gavel,
-    title: 'Pregleden potek',
-    text: 'Vsaka ponudba je zabeležena s časom strežnika in nespremenljivo shranjena v zapisniku dražbe.',
+    title: 'Plačilo in prevzem',
+    text: 'Po potrditvi sodišča plačate kupnino in prevzamete predmet.',
   },
 ] as const;
 
+// LEGAL-REVIEW: FAQ copy comes from the design; have the lawyer confirm it before launch.
+const FAQ = [
+  {
+    q: 'Ali je nakup na spletni dražbi pravno veljaven?',
+    a: 'Da. Vsako prodajo predhodno odobri sodišče, ki vodi stečajni postopek.',
+  },
+  {
+    q: 'Kaj se zgodi z varščino, če ne zmagam?',
+    a: 'Upravitelj vam jo vrne po zaključku dražbe.',
+  },
+  { q: 'Ali si lahko predmet ogledam?', a: 'Da, ogled se dogovori z upraviteljem.' },
+  {
+    q: 'Kaj je predkupna pravica?',
+    a: 'Nekateri upravičenci lahko po dražbi kupijo predmet po najvišji ponujeni ceni. Pri dražbi je to vedno označeno.',
+  },
+] as const;
+
+const sectionGap = 'mt-[clamp(80px,10vw,128px)]';
+
 export default async function HomePage() {
-  const list = await publicService.listPublicAuctions(serviceContext(), { stran: 1 }, 6);
+  // Real estate is the only category so far; the design shows the next four per category.
+  const list = await publicService.listPublicAuctions(serviceContext(), { stran: 1 }, 4);
 
   return (
-    <main>
-      <section className="border-b bg-muted/40">
-        <div className="mx-auto max-w-6xl px-4 py-14 sm:py-20">
-          <h1 className="max-w-3xl text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
-            {SITE_TAGLINE}
-          </h1>
-          <p className="mt-4 max-w-2xl text-lg text-muted-foreground">
-            Pregledna in varna spletna platforma, na kateri stečajni upravitelji objavljajo javne
-            dražbe nepremičnin iz stečajne mase, preverjeni dražitelji pa oddajajo zavezujoče
-            ponudbe.
-          </p>
-          <div className="mt-7 flex flex-wrap gap-3">
-            <Button asChild size="lg">
-              <Link href="/drazbe">Aktualne dražbe</Link>
-            </Button>
-            <Button asChild size="lg" variant="outline">
-              <Link href="/kako-deluje">Kako deluje</Link>
-            </Button>
+    <>
+      <section className="overflow-hidden border-b border-divider bg-card">
+        <div className="wrap flex flex-wrap items-center gap-14 pt-[clamp(40px,7vw,96px)] pb-[clamp(56px,8vw,112px)]">
+          <div className="min-w-0 flex-[999_1_520px]">
+            <h1 className="text-[clamp(44px,6.6vw,80px)] leading-none font-bold tracking-[-2.8px]">
+              Premoženje iz stečajev.
+              <br />
+              <span className="text-[#8A93A8]">Kupljeno v nekaj klikih.</span>
+            </h1>
+            <p className="mt-6 max-w-[520px] text-[clamp(17px,1.8vw,19px)] leading-[1.55] text-ink-2">
+              Nepremičnine, vozila in oprema iz stečajnih postopkov, potrjeno s strani sodišča.
+            </p>
+            <div className="mt-9 flex flex-wrap gap-3">
+              <Button asChild size="lg" className="rounded-xl px-[26px] text-base">
+                <Link href="/drazbe">Razišči dražbe</Link>
+              </Button>
+              <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className="rounded-xl px-6 text-base font-medium"
+              >
+                <a href="#kako">Kako deluje</a>
+              </Button>
+            </div>
+          </div>
+          <div className="relative max-w-[560px] flex-[1_1_380px]">
+            <Image
+              src={hero}
+              alt="Hiša, avtomobil in kladivo za dražbo"
+              priority
+              sizes="(min-width: 1024px) 560px, 100vw"
+              className="block h-auto w-full mix-blend-multiply"
+            />
           </div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 py-12">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 className="text-2xl font-semibold tracking-tight">Aktualne dražbe</h2>
-          {list.total > list.items.length && (
-            <Link href="/drazbe" className="text-sm underline underline-offset-4">
-              Vse dražbe ({list.total})
-            </Link>
-          )}
-        </div>
-        {list.items.length === 0 ? (
-          <p className="mt-4 rounded-xl border border-dashed p-10 text-center text-muted-foreground">
-            Trenutno ni objavljenih dražb.
-          </p>
-        ) : (
-          <ul className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {list.items.map((a) => (
-              <li key={a.id}>
-                <AuctionCard auction={a} />
-              </li>
-            ))}
-          </ul>
+      <main className="wrap pb-[clamp(80px,10vw,128px)]">
+        {list.items.length > 0 && (
+          <section className="mt-[clamp(56px,7vw,88px)]">
+            <div className="mb-5 flex items-center justify-between gap-4">
+              <h2 className="text-[clamp(24px,3vw,32px)] font-bold tracking-[-0.8px]">
+                Nepremičnine
+              </h2>
+              <Link
+                href="/drazbe"
+                className="rounded-md border border-border bg-card px-3.5 py-2.5 text-sm font-semibold whitespace-nowrap hover:border-input"
+              >
+                Poglej vse →
+              </Link>
+            </div>
+            <ul className="flex snap-x snap-mandatory [scrollbar-width:none] gap-4 overflow-x-auto p-0.5">
+              {list.items.map((a) => (
+                <li key={a.id} className="min-w-[264px] flex-[0_0_calc((100%-48px)/4)] snap-start">
+                  <AuctionCard auction={a} />
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
-      </section>
 
-      <section className="mx-auto max-w-6xl px-4 pb-4">
-        <ul className="grid gap-5 sm:grid-cols-3">
-          {FEATURES.map((f) => (
-            <li key={f.title} className="rounded-xl border p-5">
-              <f.icon className="size-6 text-muted-foreground" aria-hidden />
-              <h3 className="mt-3 font-semibold">{f.title}</h3>
-              <p className="mt-1 text-sm text-muted-foreground">{f.text}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </main>
+        <section id="kako" className={cn(sectionGap, 'scroll-mt-24')}>
+          <p className="text-sm font-semibold text-link">Kako deluje</p>
+          <h2 className="mt-2.5 max-w-[680px] text-[clamp(32px,4.6vw,52px)] leading-[1.1] font-bold tracking-[-1.6px]">
+            Od registracije do ključev v štirih korakih.
+          </h2>
+          <ol className="mt-10 grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-4">
+            {STEPS.map((s, i) => {
+              const last = i === STEPS.length - 1;
+              return (
+                <li
+                  key={s.title}
+                  className={cn(
+                    'rounded-3xl p-6',
+                    last ? 'bg-ink text-white' : 'border border-border bg-card',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'inline-flex size-9 items-center justify-center rounded-md font-bold',
+                      last ? 'bg-brand text-white' : 'bg-brand-tint text-link',
+                    )}
+                  >
+                    {i + 1}
+                  </span>
+                  <h3 className="mt-7 mb-2 text-[19px] font-bold">{s.title}</h3>
+                  <p
+                    className={cn(
+                      'text-[15px] leading-[1.55]',
+                      last ? 'text-[#A3ABBD]' : 'text-ink-2',
+                    )}
+                  >
+                    {s.text}
+                  </p>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+
+        <section
+          id="upravitelji"
+          className={cn(
+            sectionGap,
+            'scroll-mt-24 rounded-[28px] bg-ink p-[clamp(28px,5vw,56px)] text-white',
+          )}
+        >
+          <p className="text-sm font-semibold text-[#8C96FF]">Za stečajne upravitelje</p>
+          <h2 className="mt-2.5 text-[clamp(30px,4vw,44px)] leading-[1.1] font-bold tracking-[-1.2px]">
+            Vsa dražba na enem zaslonu.
+          </h2>
+          <p className="mt-4 max-w-[480px] text-[17px] leading-[1.55] text-[#A3ABBD]">
+            Varščine, ponudbe in zapisnik za sodišče na enem mestu.
+          </p>
+          {DEMO_REQUEST_HREF && (
+            <a
+              href={DEMO_REQUEST_HREF}
+              className="mt-7 inline-block rounded-xl bg-white px-6 py-[15px] text-base font-semibold text-ink hover:bg-white/90"
+            >
+              Dogovorite se za predstavitev
+            </a>
+          )}
+        </section>
+
+        <section className={cn(sectionGap, 'flex flex-wrap gap-10')}>
+          <h2 className="flex-[1_1_300px] text-[clamp(32px,4.6vw,48px)] leading-[1.1] font-bold tracking-[-1.4px]">
+            Pogosta vprašanja
+          </h2>
+          <div className="flex flex-[2_1_520px] flex-col gap-2.5">
+            {FAQ.map((f) => (
+              <details
+                key={f.q}
+                className="group rounded-2xl border border-border bg-card px-[22px] py-5"
+              >
+                <summary className="flex cursor-pointer list-none justify-between gap-4 text-[17px] font-semibold [&::-webkit-details-marker]:hidden">
+                  {f.q}
+                  <span aria-hidden className="text-link transition-transform group-open:rotate-45">
+                    +
+                  </span>
+                </summary>
+                <p className="mt-2.5 text-[15px] leading-[1.6] text-ink-2">{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      </main>
+    </>
   );
 }

@@ -8,6 +8,19 @@ export const PUBLIC_NAV = [
   { href: '/kako-deluje', label: 'Kako deluje' },
 ] as const;
 
+/** On the home page "Kako deluje" and "Za upravitelje" jump to its own sections (design Landing). */
+export const HOME_NAV = [
+  { href: '/drazbe', label: 'Dražbe' },
+  { href: '#kako', label: 'Kako deluje' },
+  { href: '#upravitelji', label: 'Za upravitelje' },
+] as const;
+
+/**
+ * Target of "Dogovorite se za predstavitev" on the home page. The design leaves it open; the button
+ * stays hidden until there is a real contact (e.g. a mailto: link).
+ */
+export const DEMO_REQUEST_HREF: string | null = null;
+
 export const LEGAL_NAV = [
   { href: '/pogoji-uporabe', label: 'Splošni pogoji' },
   { href: '/varstvo-osebnih-podatkov', label: 'Zasebnost' },
