@@ -49,6 +49,10 @@ export function salesRepository(db: Executor) {
     async findByAuctionId(auctionId: string): Promise<SaleRow | undefined> {
       return db.query.sales.findFirst({ where: eq(sales.auctionId, auctionId) });
     },
+    async listByAuctionIds(auctionIds: string[]): Promise<SaleRow[]> {
+      if (auctionIds.length === 0) return [];
+      return db.query.sales.findMany({ where: inArray(sales.auctionId, auctionIds) });
+    },
     /** `SELECT ... FOR UPDATE` — serializes status changes of one sale. */
     async lockById(id: string): Promise<SaleRow | undefined> {
       const [row] = await db.select().from(sales).where(eq(sales.id, id)).for('update');

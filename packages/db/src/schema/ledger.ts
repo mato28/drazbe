@@ -47,6 +47,10 @@ export const bids = pgTable(
     unique('bids_auction_seq_unique').on(t.auctionId, t.seq),
     unique('bids_registration_idempotency_unique').on(t.registrationId, t.idempotencyKey),
     index().on(t.registrationId),
+    // The worker's timestamping poll: only bids still waiting for a TSA token (a small set).
+    index('bids_missing_tsa_idx')
+      .on(t.serverTime)
+      .where(sql`${t.tsaToken} IS NULL`),
     check('bids_seq_positive', sql`${t.seq} > 0`),
     check('bids_amount_positive', sql`${t.amountCents} > 0`),
     check('bids_hash_hex', sql`${t.hash} ~ '^[0-9a-f]{64}$' AND ${t.prevHash} ~ '^[0-9a-f]{64}$'`),

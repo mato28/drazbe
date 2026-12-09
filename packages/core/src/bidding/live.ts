@@ -62,8 +62,11 @@ export async function getLiveState(
   if (!a || a.status === 'DRAFT' || a.publishedAt === null) throw notFound('Dražba');
 
   const now = ctx.clock.now();
-  const [allBids, regs] = await Promise.all([
-    repos.bids.listByAuctionWithPseudonym(auctionId),
+  // Only the visible tail of the bid log + a count: this runs for every open stream on every
+  // change, so it must not grow with the number of bids.
+  const [recentBids, bidCount, regs] = await Promise.all([
+    repos.bids.listRecentWithPseudonym(auctionId, LIVE_BID_LIMIT),
+    repos.bids.countByAuction(auctionId),
     repos.auctionRegistrations.listByAuction(auctionId),
   ]);
   const leader = regs.find((r) => r.id === a.leadingRegistrationId);
@@ -115,17 +118,14 @@ export async function getLiveState(
     floorPriceCents: a.floorPriceCents,
     preemptionEndsAt: a.preemptionEndsAt,
     leaderPseudonym: leader?.pseudonym ?? null,
-    bidCount: allBids.length,
-    bids: allBids
-      .slice(-LIVE_BID_LIMIT)
-      .reverse()
-      .map((b) => ({
-        seq: b.seq,
-        pseudonym: b.pseudonym,
-        amountCents: b.amountCents,
-        kind: b.kind,
-        serverTime: b.serverTime,
-      })),
+    bidCount,
+    bids: recentBids.map((b) => ({
+      seq: b.seq,
+      pseudonym: b.pseudonym,
+      amountCents: b.amountCents,
+      kind: b.kind,
+      serverTime: b.serverTime,
+    })),
     closedReason: a.closedReason,
     viewer,
   };

@@ -165,6 +165,23 @@ export function publicAuctionsRepository(db: Executor) {
         .orderBy(asc(documents.createdAt));
     },
 
+    /** The first (cover) photo of each lot that has one: `lotId -> documentId`. */
+    async listCoverPhotoIds(lotIds: string[]): Promise<Map<string, string>> {
+      if (lotIds.length === 0) return new Map();
+      const rows = await db
+        .selectDistinctOn([documents.ownerId], { lotId: documents.ownerId, id: documents.id })
+        .from(documents)
+        .where(
+          and(
+            eq(documents.ownerType, 'LOT'),
+            eq(documents.kind, 'PHOTO'),
+            inArray(documents.ownerId, lotIds),
+          ),
+        )
+        .orderBy(documents.ownerId, asc(documents.createdAt), asc(documents.id));
+      return new Map(rows.map((r) => [r.lotId, r.id]));
+    },
+
     /** Does this lot have an auction in one of `statuses`? */
     async lotHasAuctionIn(lotId: string, statuses: readonly AuctionStatus[]): Promise<boolean> {
       const [row] = await db

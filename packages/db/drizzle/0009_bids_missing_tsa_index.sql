@@ -1,0 +1,1 @@
+CREATE INDEX "bids_missing_tsa_idx" ON "bids" USING btree ("server_time") WHERE "bids"."tsa_token" IS NULL;

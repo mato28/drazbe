@@ -1,5 +1,5 @@
 import { publicService } from '@domik/core';
-import { publicAuctionQuerySchema } from '@domik/shared';
+import { PUBLIC_PAGE_SIZE, publicAuctionQuerySchema } from '@domik/shared';
 import type { Metadata } from 'next';
 import { Search } from 'lucide-react';
 import Link from 'next/link';
@@ -67,18 +67,16 @@ export default async function AuctionListPage({
   const raw = await searchParams;
   const query = publicAuctionQuerySchema.parse(raw);
   const shownPages = Math.min(query.stran, MAX_LOADED_PAGES);
-  const ctx = serviceContext();
-  const pages = await Promise.all(
-    Array.from({ length: shownPages }, (_, i) =>
-      publicService.listPublicAuctions(ctx, { ...query, stran: i + 1 }),
-    ),
+  // Pages 1..n in one query (one count, one list), not n separate page loads.
+  const list = await publicService.listPublicAuctions(
+    serviceContext(),
+    { ...query, stran: 1 },
+    PUBLIC_PAGE_SIZE * shownPages,
   );
-  const first = pages[0];
-  if (!first) throw new Error('unreachable: at least one page is always loaded');
-  const items = pages.flatMap((p) => p.items);
+  const items = list.items;
   const now = new Date();
   const values = toFilterValues(query);
-  const hasMore = shownPages < first.pageCount && shownPages < MAX_LOADED_PAGES;
+  const hasMore = items.length < list.total && shownPages < MAX_LOADED_PAGES;
   const moreHref = `${filtersHref(values)}${filtersHref(values).includes('?') ? '&' : '?'}stran=${shownPages + 1}`;
 
   return (
@@ -92,18 +90,14 @@ export default async function AuctionListPage({
 
       <div className="mt-3 flex flex-col gap-3 min-[860px]:hidden">
         <div className="flex gap-2">
-          <MobileFilters
-            values={values}
-            municipalities={first.municipalities}
-            total={first.total}
-          />
+          <MobileFilters values={values} municipalities={list.municipalities} total={list.total} />
           <SortSelect values={values} compact />
         </div>
         <ActiveFilterChips values={values} />
       </div>
 
       <div className="mt-7 flex items-start gap-7">
-        <FilterSidebar values={values} municipalities={first.municipalities} />
+        <FilterSidebar values={values} municipalities={list.municipalities} />
 
         <div className="flex min-w-0 flex-1 flex-col gap-5">
           <div className="hidden min-h-[42px] items-center justify-between gap-4 min-[860px]:flex">
@@ -113,7 +107,7 @@ export default async function AuctionListPage({
             </div>
           </div>
 
-          {first.total === 0 ? (
+          {list.total === 0 ? (
             <div className="rounded-3xl border border-border bg-card p-10 text-center">
               <p className="font-semibold">Trenutno ni dražb, ki bi ustrezale izbranim filtrom.</p>
               <Button asChild variant="outline" className="mt-4">

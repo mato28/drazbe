@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, getTableColumns, isNull } from 'drizzle-orm';
+import { and, asc, count, desc, eq, getTableColumns, inArray, isNull, max, sql } from 'drizzle-orm';
 import { one } from './_util';
 import { type Executor } from '../client';
 import { auctionRegistrations, bids } from '../schema';
@@ -45,6 +45,43 @@ export function bidsRepository(db: Executor) {
         .innerJoin(auctionRegistrations, eq(bids.registrationId, auctionRegistrations.id))
         .where(eq(bids.auctionId, auctionId))
         .orderBy(asc(bids.seq));
+    },
+    /** The newest `limit` bids with pseudonyms, newest first (the live feed). */
+    async listRecentWithPseudonym(auctionId: string, limit: number): Promise<BidWithPseudonym[]> {
+      return db
+        .select({ ...getTableColumns(bids), pseudonym: auctionRegistrations.pseudonym })
+        .from(bids)
+        .innerJoin(auctionRegistrations, eq(bids.registrationId, auctionRegistrations.id))
+        .where(eq(bids.auctionId, auctionId))
+        .orderBy(desc(bids.seq))
+        .limit(limit);
+    },
+    async countByAuction(auctionId: string): Promise<number> {
+      const [row] = await db.select({ n: count() }).from(bids).where(eq(bids.auctionId, auctionId));
+      return row?.n ?? 0;
+    },
+    /**
+     * Per auction: the highest bid, and the highest bid placed by one of `registrationIds`
+     * (the caller's own registrations). One grouped query instead of loading every bid.
+     */
+    async highestByAuctions(
+      auctionIds: string[],
+      registrationIds: string[],
+    ): Promise<{ auctionId: string; highestCents: bigint | null; mineCents: bigint | null }[]> {
+      if (auctionIds.length === 0) return [];
+      const mine =
+        registrationIds.length > 0
+          ? sql<
+              bigint | null
+            >`max(${bids.amountCents}) filter (where ${inArray(bids.registrationId, registrationIds)})`.mapWith(
+              bids.amountCents,
+            )
+          : sql<null>`null`;
+      return db
+        .select({ auctionId: bids.auctionId, highestCents: max(bids.amountCents), mineCents: mine })
+        .from(bids)
+        .where(inArray(bids.auctionId, auctionIds))
+        .groupBy(bids.auctionId);
     },
     async listMissingTimestamp(limit: number): Promise<BidRow[]> {
       return db.query.bids.findMany({

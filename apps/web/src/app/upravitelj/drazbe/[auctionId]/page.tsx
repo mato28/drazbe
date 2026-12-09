@@ -164,15 +164,13 @@ export default async function AuctionPage({
     case: c,
     history,
   } = await load(() => auctionService.getAuction(ctx, actor, auctionId));
-  const registrations =
-    a.status === 'DRAFT'
-      ? []
-      : await registrationService.listAuctionRegistrations(ctx, actor, auctionId);
+  // Independent reads: run them together rather than one after another.
+  const [registrations, outcome, post] = await Promise.all([
+    a.status === 'DRAFT' ? [] : registrationService.listAuctionRegistrations(ctx, actor, auctionId),
+    HAS_OUTCOME.includes(a.status) ? getAuctionOutcome(ctx, actor, auctionId) : null,
+    a.settledAt ? getTrusteePostAuction(ctx, actor, auctionId) : null,
+  ]);
   const schedule = descendingSchedule(auctionService.configOf(a));
-  const outcome = HAS_OUTCOME.includes(a.status)
-    ? await getAuctionOutcome(ctx, actor, auctionId)
-    : null;
-  const post = a.settledAt ? await getTrusteePostAuction(ctx, actor, auctionId) : null;
   const sale = post?.sale ?? null;
   const now = new Date();
   const ascendingPhase = a.type === 'ASCENDING' || a.switchToAscendingOnAccept;

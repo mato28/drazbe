@@ -108,52 +108,51 @@ export async function listMyAuctions(ctx: ServiceContext, actor: Actor): Promise
   if (actor.role !== 'BIDDER' || !profile) return [];
   const rows = await repos.auctionRegistrations.listByBidder(profile.id);
 
-  const docs = await repos.publicAuctions.listLotDocuments(rows.map((r) => r.lotId));
-  const coverByLot = new Map<string, string>();
-  for (const d of docs) {
-    if (d.kind === 'PHOTO' && !coverByLot.has(d.ownerId)) coverByLot.set(d.ownerId, d.id);
-  }
+  const started = (a: (typeof rows)[number]['auction']) =>
+    a.status !== 'PUBLISHED' && a.status !== 'REGISTRATION_CLOSED';
+  // Three batched queries for the whole list (not one per auction).
+  const [coverByLot, highest, sales] = await Promise.all([
+    repos.publicAuctions.listCoverPhotoIds(rows.map((r) => r.lotId)),
+    repos.bids.highestByAuctions(
+      rows.filter((r) => started(r.auction)).map((r) => r.auction.id),
+      rows.map((r) => r.registration.id),
+    ),
+    repos.sales.listByAuctionIds(
+      rows.filter((r) => r.auction.status === 'ENDED').map((r) => r.auction.id),
+    ),
+  ]);
+  const highestByAuction = new Map(highest.map((h) => [h.auctionId, h]));
+  const saleByAuction = new Map(sales.map((s) => [s.auctionId, s]));
 
-  return Promise.all(
-    rows.map(async ({ registration: r, auction: a, lotId, lotTitle, municipality }) => {
-      const started = a.status !== 'PUBLISHED' && a.status !== 'REGISTRATION_CLOSED';
-      const [bids, sale] = await Promise.all([
-        started ? repos.bids.listByAuction(a.id) : Promise.resolve([]),
-        a.status === 'ENDED' ? repos.sales.findByAuctionId(a.id) : Promise.resolve(undefined),
-      ]);
-      const max = (list: typeof bids) =>
-        list.reduce<bigint | null>(
-          (m, b) => (m === null || b.amountCents > m ? b.amountCents : m),
-          null,
-        );
-      const myBidCents = max(bids.filter((b) => b.registrationId === r.id));
-      const isBuyer = sale?.buyerRegistrationId === r.id;
-      const state = myAuctionState({ auction: a, registration: r, myBidCents, isBuyer });
-      return {
-        auctionId: a.id,
-        lotTitle,
-        municipality,
-        coverPhotoId: coverByLot.get(lotId) ?? null,
-        state,
-        tab: myAuctionTab(state),
-        startsAt: a.startsAt,
-        endsAt: a.endsAt,
-        closedAt: a.closedAt,
-        registrationDeadline: a.registrationDeadline,
-        preemptionEndsAt: a.preemptionEndsAt,
-        depositCents: a.depositCents,
-        depositStatus: r.depositStatus,
-        refundedAt: r.refundedAt,
-        myBidCents,
-        highestBidCents: max(bids),
-        sale:
-          sale && isBuyer
-            ? {
-                dueCents: saleAmounts(sale).totalDueCents,
-                deadline: currentDeadline(sale)?.at ?? null,
-              }
-            : null,
-      };
-    }),
-  );
+  return rows.map(({ registration: r, auction: a, lotId, lotTitle, municipality }) => {
+    const sale = saleByAuction.get(a.id);
+    const myBidCents = highestByAuction.get(a.id)?.mineCents ?? null;
+    const isBuyer = sale?.buyerRegistrationId === r.id;
+    const state = myAuctionState({ auction: a, registration: r, myBidCents, isBuyer });
+    return {
+      auctionId: a.id,
+      lotTitle,
+      municipality,
+      coverPhotoId: coverByLot.get(lotId) ?? null,
+      state,
+      tab: myAuctionTab(state),
+      startsAt: a.startsAt,
+      endsAt: a.endsAt,
+      closedAt: a.closedAt,
+      registrationDeadline: a.registrationDeadline,
+      preemptionEndsAt: a.preemptionEndsAt,
+      depositCents: a.depositCents,
+      depositStatus: r.depositStatus,
+      refundedAt: r.refundedAt,
+      myBidCents,
+      highestBidCents: highestByAuction.get(a.id)?.highestCents ?? null,
+      sale:
+        sale && isBuyer
+          ? {
+              dueCents: saleAmounts(sale).totalDueCents,
+              deadline: currentDeadline(sale)?.at ?? null,
+            }
+          : null,
+    };
+  });
 }

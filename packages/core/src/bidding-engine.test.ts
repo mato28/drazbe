@@ -11,7 +11,8 @@ import {
   matchAsPreemptionHolder,
   placeBid,
 } from './bidding/engine';
-import { getLiveState } from './bidding/live';
+import { getLiveState, LIVE_BID_LIMIT } from './bidding/live';
+import { listMyAuctions } from './registrations/overview';
 import { getAuctionOutcome } from './bidding/outcome';
 import { verifyAuction } from './bidding/verify';
 import { type Actor } from './context';
@@ -567,6 +568,39 @@ describe('pre-emption phase', () => {
 });
 
 describe('live state', () => {
+  it('lists the newest bids first, counts all of them, and keeps only the visible tail', async () => {
+    const f = await liveAuction(h, ascendingInput());
+    const [a, b] = f.bidders.map((x) => x.actor) as [Actor, Actor];
+    h.clock.set(at(60));
+    await bid(a, f.auction.id, 10_000_000n);
+    await bid(b, f.auction.id, 10_100_000n);
+    await bid(a, f.auction.id, 10_200_000n);
+
+    const state = await getLiveState(h.ctx, f.auction.id, null);
+    expect(state.bidCount).toBe(3);
+    expect(state.bids.map((x) => [x.seq, x.pseudonym])).toEqual([
+      [3, 'Dražitelj 1'],
+      [2, 'Dražitelj 2'],
+      [1, 'Dražitelj 1'],
+    ]);
+    expect(LIVE_BID_LIMIT).toBeGreaterThanOrEqual(3);
+  });
+
+  it("'Moje dražbe' shows my highest bid and the auction's highest bid", async () => {
+    const f = await liveAuction(h, ascendingInput());
+    const [a, b] = f.bidders.map((x) => x.actor) as [Actor, Actor];
+    h.clock.set(at(60));
+    await bid(a, f.auction.id, 10_000_000n);
+    await bid(b, f.auction.id, 10_100_000n);
+    await bid(a, f.auction.id, 10_200_000n);
+    await bid(b, f.auction.id, 10_500_000n);
+
+    const mine = async (actor: Actor) =>
+      (await listMyAuctions(h.ctx, actor)).find((x) => x.auctionId === f.auction.id);
+    expect(await mine(a)).toMatchObject({ myBidCents: 10_200_000n, highestBidCents: 10_500_000n });
+    expect(await mine(b)).toMatchObject({ myBidCents: 10_500_000n, highestBidCents: 10_500_000n });
+  });
+
   it('shows pseudonyms only and tells the viewer whether they lead', async () => {
     const f = await liveAuction(h, ascendingInput());
     const [a, b] = f.bidders.map((x) => x.actor) as [Actor, Actor];

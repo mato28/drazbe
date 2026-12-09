@@ -8,6 +8,7 @@ import { placeBid } from './bidding/engine';
 import { type Actor } from './context';
 import { getDocumentDownloadUrl } from './documents/service';
 import { generateAuctionReports } from './post-auction/report';
+import { listMyAuctions } from './registrations/overview';
 import * as refunds from './post-auction/refunds';
 import { runSaleReminders } from './post-auction/reminders';
 import * as sales from './post-auction/sale';
@@ -110,6 +111,15 @@ describe('post-auction: complete flow', () => {
       downPaymentCents: 1_100_000n,
       contractDeadline: after(END, 15),
     });
+    // 'Moje dražbe': only the buyer sees what is still to pay.
+    const my = async (a: Actor) => (await listMyAuctions(h.ctx, a)).find((x) => x.auctionId === id);
+    expect(await my(b1!.actor)).toMatchObject({
+      state: 'WON',
+      highestBidCents: 11_000_000n,
+      sale: { deadline: after(END, 15) },
+    });
+    expect((await my(b1!.actor))?.sale?.dueCents).toBeGreaterThan(0n);
+    expect((await my(b0!.actor))?.sale).toBeNull();
 
     // Emails: winner, losers (incl. one who did not bid), trustee.
     expect(await outbox('auction.won', await emailOf(b1!.actor))).toHaveLength(1);

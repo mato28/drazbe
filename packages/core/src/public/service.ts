@@ -213,11 +213,7 @@ export async function listPublicAuctions(
     SORT[query.razvrsti ?? 'konec'],
   );
 
-  const docs = await repo.listLotDocuments(rows.map((r) => r.lot.id));
-  const coverByLot = new Map<string, string>();
-  for (const d of docs) {
-    if (d.kind === 'PHOTO' && !coverByLot.has(d.ownerId)) coverByLot.set(d.ownerId, d.id);
-  }
+  const coverByLot = await repo.listCoverPhotoIds(rows.map((r) => r.lot.id));
 
   return {
     items: rows.map(({ auction, lot }) => ({
