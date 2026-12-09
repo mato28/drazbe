@@ -24,7 +24,7 @@ export interface ContractTemplate {
 
 // LEGAL-REVIEW: sale contract text — see docs/legal-review.md
 export const SALE_CONTRACT_TEMPLATE: ContractTemplate = {
-  version: '2026-11-1',
+  version: '2026-12-1',
   title: 'PRODAJNA POGODBA',
   subtitle: 'št. {{contractNumber}} – prodaja na javni dražbi v stečajnem postopku',
   sections: [
@@ -104,5 +104,5 @@ export const SALE_CONTRACT_TEMPLATE: ContractTemplate = {
     right: 'Kupec: {{buyerName}}',
   },
   footer:
-    'Pogodbo je pripravila platforma Domik {{generatedAt}} po predlogi različice {{templateVersion}}.',
+    'Pogodbo je pripravila platforma Slobid {{generatedAt}} po predlogi različice {{templateVersion}}.',
 };

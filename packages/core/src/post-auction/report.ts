@@ -354,7 +354,7 @@ export function buildAuctionReport(d: AuctionReportData, withIdentities: boolean
     title: `Zapisnik o javni dražbi št. ${String(a.number)}`,
     subtitle: `${d.lot.title}${withIdentities ? '' : ' · javna različica (brez identitet dražiteljev)'}`,
     sections,
-    footer: `Zapisnik je samodejno izdelala platforma Domik ${formatTimestamp(d.generatedAt)} iz nespremenljivega dnevnika ponudb. Zgoščena vrednost (SHA-256) te datoteke je shranjena ob dokumentu.`,
+    footer: `Zapisnik je samodejno izdelala platforma Slobid ${formatTimestamp(d.generatedAt)} iz nespremenljivega dnevnika ponudb. Zgoščena vrednost (SHA-256) te datoteke je shranjena ob dokumentu.`,
   };
 }
 

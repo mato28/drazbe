@@ -25,7 +25,7 @@ x-app-env: &app-env
   SMTP_HOST: mailpit
   SMTP_PORT: '1025'
   SMTP_SECURE: 'false'
-  MAIL_FROM: Domik (test) <no-reply@${APP_HOST}>
+  MAIL_FROM: Slobid (test) <no-reply@${APP_HOST}>
   DSS_URL: http://dss:8080
   SIGNATURE_REQUIRE_QUALIFIED: 'false'
   # Bid time-stamps from DigiCert's public TSA (not qualified; production needs a qualified one).

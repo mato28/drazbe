@@ -68,8 +68,8 @@ export async function renderDocumentPdf(content: DocumentContent): Promise<Uint8
       .join('');
 
   pdf.setTitle(safe(content.title));
-  pdf.setProducer('Domik');
-  pdf.setCreator('Domik');
+  pdf.setProducer('Slobid');
+  pdf.setCreator('Slobid');
   pdf.setCreationDate(new Date(0));
   pdf.setModificationDate(new Date(0));
 
