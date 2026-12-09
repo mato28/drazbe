@@ -310,10 +310,7 @@ export default async function AuctionRegistrationPage({
         <Alert variant="success" className="mb-6">
           <span className="font-medium">Prijava je potrjena.</span> Na dražbi, ki se začne{' '}
           {formatDateTime(auction.startsAt)}, boste dražili pod oznako {r.pseudonym}.{' '}
-          <Link
-            href={`/drazbe/${auction.id}/v-zivo`}
-            className="font-medium underline underline-offset-2"
-          >
+          <Link href={`/drazbe/${auction.id}`} className="font-medium underline underline-offset-2">
             Odpri dražbo v živo
           </Link>
         </Alert>

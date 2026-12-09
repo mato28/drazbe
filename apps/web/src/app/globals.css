@@ -97,7 +97,7 @@
 }
 
 /* Inline text links in body copy (underlined, as in the design). */
-@utility text-link {
+@utility inline-link {
   color: var(--color-link);
   text-decoration-line: underline;
   text-underline-offset: 2px;

@@ -66,8 +66,19 @@ export interface DescendingSchedule {
   endsAt: Date;
 }
 
+/** The fields that fix a DESCENDING auction's price-drop schedule. */
+export type DescendingScheduleInput = Pick<
+  AuctionConfig,
+  | 'type'
+  | 'startingPriceCents'
+  | 'priceDecrementCents'
+  | 'floorPriceCents'
+  | 'stepDurationSec'
+  | 'startsAt'
+>;
+
 /** Price-drop schedule of a valid DESCENDING config. Null if the config is incomplete. */
-export function descendingSchedule(c: AuctionConfig): DescendingSchedule | null {
+export function descendingSchedule(c: DescendingScheduleInput): DescendingSchedule | null {
   const { priceDecrementCents: dec, floorPriceCents: floor, stepDurationSec: step } = c;
   if (c.type !== 'DESCENDING' || dec == null || floor == null || step == null) return null;
   if (dec <= 0n || floor > c.startingPriceCents || step <= 0) return null;
@@ -75,6 +86,34 @@ export function descendingSchedule(c: AuctionConfig): DescendingSchedule | null 
   // ceil(range / dec) drops (the last one may be shorter), plus the starting level.
   const steps = Number((range + dec - 1n) / dec) + 1;
   return { steps, endsAt: new Date(c.startsAt.getTime() + steps * step * 1000) };
+}
+
+export interface DescendingLevel {
+  /** 0 = starting price. */
+  step: number;
+  priceCents: bigint;
+  /** Server time at which this price level starts. */
+  startsAt: Date;
+}
+
+/**
+ * Every price level of a DESCENDING auction, in order (the published "price ladder").
+ * Same rule as the worker's price drops: `startingPrice - step × priceDecrement`, never below
+ * `floorPrice`, each level lasting `stepDurationSec`. Empty if the config is incomplete.
+ */
+export function descendingLadder(c: DescendingScheduleInput): DescendingLevel[] {
+  const schedule = descendingSchedule(c);
+  if (!schedule || c.priceDecrementCents == null || c.floorPriceCents == null) return [];
+  const { priceDecrementCents: dec, floorPriceCents: floor } = c;
+  const stepMs = (c.stepDurationSec ?? 0) * 1000;
+  return Array.from({ length: schedule.steps }, (_, step) => {
+    const price = c.startingPriceCents - BigInt(step) * dec;
+    return {
+      step,
+      priceCents: price < floor ? floor : price,
+      startsAt: new Date(c.startsAt.getTime() + step * stepMs),
+    };
+  });
 }
 
 /**

@@ -113,7 +113,7 @@ try {
   }
   console.log(`Auction ${auction.id} (${kind}) starts at ${startsAt.toISOString()}`);
   console.log(
-    `Live page: ${process.env.APP_URL ?? 'http://localhost:3000'}/drazbe/${auction.id}/v-zivo`,
+    `Live page: ${process.env.APP_URL ?? 'http://localhost:3000'}/drazbe/${auction.id}`,
   );
   if (descending) {
     console.log(`Competing bidder (Dražitelj 1): node dist/cli/demo-bot.js ${auction.id} --step 2`);

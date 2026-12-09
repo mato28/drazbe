@@ -74,7 +74,7 @@ export function LoginForm({ next }: { next: string | null }) {
       </Button>
       <p className="text-center text-[15px] text-subtle">
         Nimate računa?{' '}
-        <Link href="/registracija" className="font-semibold text-link">
+        <Link href="/registracija" className="font-semibold inline-link">
           Odprite račun
         </Link>
       </p>

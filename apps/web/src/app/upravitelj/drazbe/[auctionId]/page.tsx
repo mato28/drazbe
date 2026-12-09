@@ -153,7 +153,7 @@ export default async function AuctionPage({ params }: { params: Promise<{ auctio
           ) : (
             LIVE_ROOM.includes(a.status) && (
               <Button asChild variant="outline" size="sm">
-                <Link href={`/drazbe/${a.id}/v-zivo`}>Dražba v živo</Link>
+                <Link href={`/drazbe/${a.id}`}>Dražba v živo</Link>
               </Button>
             )
           )

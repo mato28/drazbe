@@ -122,11 +122,11 @@ export function SignupForm() {
         </div>
         <CheckboxRow name="terms" required>
           Strinjam se s{' '}
-          <Link href="/pogoji-uporabe" className="text-link" target="_blank">
+          <Link href="/pogoji-uporabe" className="inline-link" target="_blank">
             splošnimi pogoji
           </Link>{' '}
           in{' '}
-          <Link href="/varstvo-osebnih-podatkov" className="text-link" target="_blank">
+          <Link href="/varstvo-osebnih-podatkov" className="inline-link" target="_blank">
             politiko zasebnosti
           </Link>
           .
@@ -138,7 +138,7 @@ export function SignupForm() {
       </Button>
       <p className="text-center text-[15px] text-subtle">
         Že imate račun?{' '}
-        <Link href="/prijava" className="font-semibold text-link">
+        <Link href="/prijava" className="font-semibold inline-link">
           Prijava
         </Link>
       </p>

@@ -255,7 +255,7 @@ export function FilterSidebar({
     <aside className="hidden w-[280px] shrink-0 rounded-3xl border border-border bg-card p-[22px] min-[860px]:block">
       <div className="mb-[22px] flex items-baseline justify-between">
         <h2 className="text-lg font-bold">Filtri</h2>
-        <Link href="/drazbe" scroll={false} className="text-[13px] font-semibold text-link">
+        <Link href="/drazbe" scroll={false} className="text-[13px] font-semibold inline-link">
           Počisti
         </Link>
       </div>
@@ -384,7 +384,7 @@ export function ActiveFilterChips({ values }: { values: FilterValues }) {
           </Link>
         </span>
       ))}
-      <Link href="/drazbe" scroll={false} className="text-[13px] font-semibold text-link">
+      <Link href="/drazbe" scroll={false} className="text-[13px] font-semibold inline-link">
         Počisti vse
       </Link>
     </div>

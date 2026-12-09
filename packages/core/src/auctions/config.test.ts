@@ -3,6 +3,7 @@ import {
   type AuctionConfig,
   defaultDepositCents,
   defaultRegistrationDeadline,
+  descendingLadder,
   descendingSchedule,
   normalizeAuctionConfig,
   validateAuctionConfig,
@@ -256,6 +257,33 @@ describe('descendingSchedule', () => {
   it('is null for ascending or incomplete configs', () => {
     expect(descendingSchedule(ascending())).toBeNull();
     expect(descendingSchedule(descending({ floorPriceCents: null }))).toBeNull();
+  });
+});
+
+describe('descendingLadder', () => {
+  it('lists every price level with its start time, clamped to the floor', () => {
+    // 100k -> 96k -> 92k -> 88k -> 84k -> 80k -> 76k -> 72k -> 70k (floor), 60 s each
+    const ladder = descendingLadder(descending({ priceDecrementCents: 400_000n }));
+    expect(ladder).toHaveLength(9);
+    expect(ladder[0]).toEqual({
+      step: 0,
+      priceCents: 10_000_000n,
+      startsAt: new Date('2030-01-10T09:00:00.000Z'),
+    });
+    expect(ladder[1]?.priceCents).toBe(9_600_000n);
+    expect(ladder[1]?.startsAt.toISOString()).toBe('2030-01-10T09:01:00.000Z');
+    expect(ladder.at(-1)).toEqual({
+      step: 8,
+      priceCents: 7_000_000n,
+      startsAt: new Date('2030-01-10T09:08:00.000Z'),
+    });
+  });
+
+  it('matches the schedule length and is empty for non-descending configs', () => {
+    expect(descendingLadder(descending())).toHaveLength(
+      descendingSchedule(descending())?.steps ?? -1,
+    );
+    expect(descendingLadder(ascending())).toEqual([]);
   });
 });
 
