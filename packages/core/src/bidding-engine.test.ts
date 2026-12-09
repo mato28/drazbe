@@ -11,7 +11,13 @@ import {
   matchAsPreemptionHolder,
   placeBid,
 } from './bidding/engine';
-import { getLiveState, LIVE_BID_LIMIT } from './bidding/live';
+import {
+  getLiveState,
+  LIVE_BID_LIMIT,
+  liveStateFor,
+  liveViewerBidderId,
+  loadLiveSnapshot,
+} from './bidding/live';
 import { listMyAuctions } from './registrations/overview';
 import { getAuctionOutcome } from './bidding/outcome';
 import { verifyAuction } from './bidding/verify';
@@ -584,6 +590,28 @@ describe('live state', () => {
       [1, 'Dražitelj 1'],
     ]);
     expect(LIVE_BID_LIMIT).toBeGreaterThanOrEqual(3);
+  });
+
+  it('one shared snapshot gives every viewer exactly their own state', async () => {
+    const f = await liveAuction(h, ascendingInput(), { bidders: 3 });
+    const [a, b, c] = f.bidders.map((x) => x.actor) as [Actor, Actor, Actor];
+    h.clock.set(at(60));
+    await bid(a, f.auction.id, 10_000_000n);
+    await bid(b, f.auction.id, 10_100_000n);
+    // Identity verification withdrawn: still sees their pseudonym, but may not act.
+    const cProfile = await h.ctx.uow.repos.bidderProfiles.findByUserId(c.userId);
+    await h.ctx.uow.repos.bidderProfiles.setStatus(cProfile!.id, 'PENDING', null, at(60));
+
+    const snap = await loadLiveSnapshot(h.ctx, f.auction.id);
+    for (const viewer of [a, b, c, f.trustee, null]) {
+      const shared = liveStateFor(snap, await liveViewerBidderId(h.ctx, viewer));
+      expect(shared).toEqual(await getLiveState(h.ctx, f.auction.id, viewer));
+    }
+    const view = async (x: Actor) => liveStateFor(snap, await liveViewerBidderId(h.ctx, x)).viewer;
+    expect(await view(a)).toMatchObject({ isLeading: false, approved: true });
+    expect(await view(b)).toMatchObject({ isLeading: true, approved: true });
+    expect(await view(c)).toMatchObject({ pseudonym: 'Dražitelj 3', approved: false });
+    expect(liveStateFor(snap, null).viewer).toBeNull();
   });
 
   it("'Moje dražbe' shows my highest bid and the auction's highest bid", async () => {

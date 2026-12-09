@@ -1,3 +1,9 @@
+import type {
+  AuctionRegistrationRow,
+  AuctionRow,
+  BidderProfileRow,
+  BidWithPseudonym,
+} from '@domik/db';
 import { type AuctionStatus, type AuctionType, type BidKind } from '@domik/shared';
 import { type Actor } from '../context';
 import { notFound } from '../errors';
@@ -52,23 +58,49 @@ export interface LiveAuctionState {
   viewer: LiveViewer | null;
 }
 
-export async function getLiveState(
+/**
+ * The shared part of the live view: one load per auction change, whoever is watching.
+ * `liveStateFor` turns it into what one viewer sees without touching the database again.
+ */
+export interface LiveSnapshot {
+  auction: AuctionRow;
+  /** Newest first, at most LIVE_BID_LIMIT. */
+  recentBids: BidWithPseudonym[];
+  bidCount: number;
+  registrations: (AuctionRegistrationRow & { bidderStatus: BidderProfileRow['status'] })[];
+  serverTime: Date;
+}
+
+export async function loadLiveSnapshot(
   ctx: BiddingContext,
   auctionId: string,
-  actor: Actor | null,
-): Promise<LiveAuctionState> {
+): Promise<LiveSnapshot> {
   const { repos } = ctx.uow;
-  const a = await repos.auctions.findById(auctionId);
-  if (!a || a.status === 'DRAFT' || a.publishedAt === null) throw notFound('Dražba');
-
-  const now = ctx.clock.now();
-  // Only the visible tail of the bid log + a count: this runs for every open stream on every
-  // change, so it must not grow with the number of bids.
-  const [recentBids, bidCount, regs] = await Promise.all([
+  const auction = await repos.auctions.findById(auctionId);
+  if (!auction || auction.status === 'DRAFT' || auction.publishedAt === null) {
+    throw notFound('Dražba');
+  }
+  // Only the visible tail of the bid log + a count, so the cost does not grow with the bids.
+  const [recentBids, bidCount, registrations] = await Promise.all([
     repos.bids.listRecentWithPseudonym(auctionId, LIVE_BID_LIMIT),
     repos.bids.countByAuction(auctionId),
-    repos.auctionRegistrations.listByAuction(auctionId),
+    repos.auctionRegistrations.listWithBidderStatus(auctionId),
   ]);
+  return { auction, recentBids, bidCount, registrations, serverTime: ctx.clock.now() };
+}
+
+/** The bidder profile behind a viewer (null for visitors, trustees and admins). */
+export async function liveViewerBidderId(
+  ctx: BiddingContext,
+  actor: Actor | null,
+): Promise<string | null> {
+  if (actor?.role !== 'BIDDER') return null;
+  return (await ctx.uow.repos.bidderProfiles.findByUserId(actor.userId))?.id ?? null;
+}
+
+/** What one viewer sees, from the shared snapshot. Pure: no I/O. */
+export function liveStateFor(snap: LiveSnapshot, viewerBidderId: string | null): LiveAuctionState {
+  const { auction: a, registrations: regs } = snap;
   const leader = regs.find((r) => r.id === a.leadingRegistrationId);
   const ascending = isAscendingMode(a);
 
@@ -82,23 +114,20 @@ export async function getLiveState(
   }
 
   let viewer: LiveViewer | null = null;
-  if (actor?.role === 'BIDDER') {
-    const profile = await repos.bidderProfiles.findByUserId(actor.userId);
-    const reg = profile && regs.find((r) => r.bidderId === profile.id);
-    if (reg) {
-      const approved =
-        reg.status === 'APPROVED' && reg.depositStatus === 'PAID' && profile.status === 'VERIFIED';
-      viewer = {
-        pseudonym: reg.pseudonym,
-        approved,
-        isLeading: a.leadingRegistrationId === reg.id,
-        isPreemptionHolder: reg.isPreemptionHolder,
-        canMatch:
-          approved &&
-          a.status === 'PREEMPTION' &&
-          eligiblePreemptionHolders(regs, a.leadingRegistrationId).some((r) => r.id === reg.id),
-      };
-    }
+  const reg = viewerBidderId ? regs.find((r) => r.bidderId === viewerBidderId) : undefined;
+  if (reg) {
+    const approved =
+      reg.status === 'APPROVED' && reg.depositStatus === 'PAID' && reg.bidderStatus === 'VERIFIED';
+    viewer = {
+      pseudonym: reg.pseudonym,
+      approved,
+      isLeading: a.leadingRegistrationId === reg.id,
+      isPreemptionHolder: reg.isPreemptionHolder,
+      canMatch:
+        approved &&
+        a.status === 'PREEMPTION' &&
+        eligiblePreemptionHolders(regs, a.leadingRegistrationId).some((r) => r.id === reg.id),
+    };
   }
 
   return {
@@ -106,7 +135,7 @@ export async function getLiveState(
     type: a.type,
     status: a.status,
     mode: ascending ? 'ASCENDING' : 'DESCENDING',
-    serverTime: now,
+    serverTime: snap.serverTime,
     startsAt: a.startsAt,
     endsAt: a.endsAt,
     startingPriceCents: a.startingPriceCents,
@@ -118,8 +147,8 @@ export async function getLiveState(
     floorPriceCents: a.floorPriceCents,
     preemptionEndsAt: a.preemptionEndsAt,
     leaderPseudonym: leader?.pseudonym ?? null,
-    bidCount,
-    bids: recentBids.map((b) => ({
+    bidCount: snap.bidCount,
+    bids: snap.recentBids.map((b) => ({
       seq: b.seq,
       pseudonym: b.pseudonym,
       amountCents: b.amountCents,
@@ -129,4 +158,17 @@ export async function getLiveState(
     closedReason: a.closedReason,
     viewer,
   };
+}
+
+/** One viewer's live state (snapshot + viewer in one go; the SSE stream shares snapshots). */
+export async function getLiveState(
+  ctx: BiddingContext,
+  auctionId: string,
+  actor: Actor | null,
+): Promise<LiveAuctionState> {
+  const [snap, viewerBidderId] = await Promise.all([
+    loadLiveSnapshot(ctx, auctionId),
+    liveViewerBidderId(ctx, actor),
+  ]);
+  return liveStateFor(snap, viewerBidderId);
 }

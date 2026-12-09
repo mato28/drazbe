@@ -48,7 +48,16 @@ export { recordRefusedBidAttempt, type BidAttempt, type RequestMeta } from './bi
 export * as auctionClock from './bidding/clock';
 export type { BidResult, BiddingContext } from './bidding/engine';
 export type { ClockOutcome } from './bidding/clock';
-export { getLiveState, type LiveAuctionState, type LiveBid, type LiveViewer } from './bidding/live';
+export {
+  getLiveState,
+  type LiveAuctionState,
+  type LiveBid,
+  type LiveSnapshot,
+  liveStateFor,
+  liveViewerBidderId,
+  type LiveViewer,
+  loadLiveSnapshot,
+} from './bidding/live';
 export { verifyAuction, type AuctionVerification } from './bidding/verify';
 export {
   getAuctionOutcome,

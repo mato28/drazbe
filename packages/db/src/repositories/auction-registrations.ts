@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, max, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, getTableColumns, max, sql } from 'drizzle-orm';
 import { one } from './_util';
 import { type Executor } from '../client';
 import {
@@ -74,6 +74,16 @@ export function auctionRegistrationsRepository(db: Executor) {
         .innerJoin(users, eq(bidderProfiles.userId, users.id))
         .where(eq(auctionRegistrations.id, id));
       return row;
+    },
+
+    /** Registrations of an auction with only the bidder's verification status (live view). */
+    async listWithBidderStatus(auctionId: string) {
+      return db
+        .select({ ...getTableColumns(auctionRegistrations), bidderStatus: bidderProfiles.status })
+        .from(auctionRegistrations)
+        .innerJoin(bidderProfiles, eq(auctionRegistrations.bidderId, bidderProfiles.id))
+        .where(eq(auctionRegistrations.auctionId, auctionId))
+        .orderBy(asc(auctionRegistrations.createdAt));
     },
 
     /** All registrations of an auction with the bidder's profile (trustee view). */
