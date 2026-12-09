@@ -18,8 +18,8 @@ type Panel = 'identity-reject' | 'registration-reject' | null;
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="grid content-start gap-3 rounded-xl border p-4">
-      <h3 className="font-semibold">{title}</h3>
+    <section className="grid content-start gap-3 rounded-3xl border border-border bg-card p-5 sm:p-[22px]">
+      <h3 className="text-[17px] font-bold tracking-[-0.3px]">{title}</h3>
       {children}
     </section>
   );
@@ -114,7 +114,7 @@ export function RegistrationReviewActions({
       )}
       <div className="grid gap-4 md:grid-cols-2">
         <Card title="1. Identiteta">
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-subtle">
             Primerjajte podatke dražitelja z osebnim dokumentom (in pooblastilom, če je priloženo).
           </p>
           {identityNeedsReview && editable && (
@@ -188,7 +188,7 @@ export function RegistrationReviewActions({
                 <Button type="submit" size="sm" className="w-fit" disabled={pending}>
                   Označi kot plačano
                 </Button>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-subtle">
                   Več plačil hkrati lahko potrdite z uvozom bančnega izpiska.
                 </p>
               </form>
@@ -246,7 +246,7 @@ export function RegistrationReviewActions({
                 </>
               )}
             </form>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-subtle">
               Predkupni upravičenec lahko po koncu dražbe izenači najvišjo ponudbo.
             </p>
           </Card>
@@ -256,7 +256,7 @@ export function RegistrationReviewActions({
           {registrationStatus === 'APPROVED' ? (
             <p className="text-sm">Prijava je potrjena. Dražitelj lahko draži.</p>
           ) : blockers.length > 0 ? (
-            <ul className="list-disc pl-5 text-sm text-muted-foreground">
+            <ul className="list-disc pl-5 text-sm text-subtle">
               {blockers.map((b) => (
                 <li key={b}>{b}</li>
               ))}

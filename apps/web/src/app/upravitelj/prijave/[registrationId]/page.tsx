@@ -2,9 +2,9 @@ import { registrationService } from '@domik/core';
 import { BIDDER_TYPE_LABEL, DOCUMENT_KIND_LABEL, formatCents, formatDateTime } from '@domik/shared';
 import { FileText } from 'lucide-react';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { DepositBadge, IdentityBadge, RegistrationBadge } from '@/components/status-badges';
-import { PageHeader, Section } from '@/components/trustee/page-header';
 import { RegistrationReviewActions } from '@/components/trustee/registration-review-actions';
 import { Alert } from '@/components/ui/alert';
 import { serviceContext } from '@/server/services';
@@ -15,8 +15,8 @@ export const metadata: Metadata = { title: 'Pregled prijave' };
 function Row({ label, children }: { label: string; children: ReactNode }) {
   if (children === null || children === undefined || children === '') return null;
   return (
-    <div className="grid gap-0.5 px-4 py-2.5 text-sm sm:grid-cols-[13rem_1fr] sm:gap-3">
-      <dt className="text-muted-foreground">{label}</dt>
+    <div className="grid gap-0.5 py-2.5 text-[15px] sm:grid-cols-[13rem_1fr] sm:gap-3">
+      <dt className="text-subtle">{label}</dt>
       <dd>{children}</dd>
     </div>
   );
@@ -34,23 +34,32 @@ function DocLink({
   at: Date;
 }) {
   return (
-    <li>
+    <li className="group">
       <a
         href={`/api/documents/${id}`}
         target="_blank"
         rel="noreferrer"
-        className="flex items-center gap-3 px-4 py-3 hover:bg-accent"
+        className="flex items-center gap-3 py-3 group-first:pt-0"
       >
-        <FileText className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+        <FileText className="size-[18px] shrink-0 text-link" aria-hidden />
         <span className="min-w-0 flex-1">
-          <span className="block font-medium">{DOCUMENT_KIND_LABEL[kind] ?? kind}</span>
-          <span className="block truncate text-sm text-muted-foreground">
+          <span className="block text-[15px] font-medium">{DOCUMENT_KIND_LABEL[kind] ?? kind}</span>
+          <span className="block truncate text-[13px] text-subtle">
             {filename} · naloženo {formatDateTime(at)}
           </span>
         </span>
-        <span className="text-sm underline underline-offset-2">Odpri</span>
+        <span className="text-sm font-semibold text-link">Odpri</span>
       </a>
     </li>
+  );
+}
+
+function Card({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="mt-4 rounded-3xl border border-border bg-card p-5 sm:p-[22px]">
+      <h2 className="mb-2 text-[19px] font-bold tracking-[-0.3px]">{title}</h2>
+      {children}
+    </section>
   );
 }
 
@@ -69,15 +78,23 @@ export default async function RegistrationReviewPage({
 
   return (
     <>
-      <PageHeader
-        title={
-          <span className="flex flex-wrap items-center gap-3">
-            {r.pseudonym} <RegistrationBadge status={r.status} />
-          </span>
-        }
-        subtitle={`Prijava na dražbo št. ${auction.number} · ${lot.title}`}
-        back={{ href: `/upravitelj/drazbe/${auction.id}`, label: 'Dražba' }}
-      />
+      <Link
+        href={`/upravitelj/drazbe/${auction.id}?zavihek=drazitelji`}
+        className="flex w-fit items-center gap-1 text-sm font-medium text-subtle hover:text-ink"
+      >
+        ← {lot.title}
+      </Link>
+      <div className="mt-2.5 mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-[13px] text-subtle">
+            Prijava na dražbo št. {auction.number} · {r.pseudonym}
+          </div>
+          <h1 className="mt-1 text-[clamp(26px,4vw,30px)] leading-tight font-bold tracking-[-0.9px]">
+            {b.type === 'COMPANY' && b.companyName ? b.companyName : b.fullName}
+          </h1>
+        </div>
+        <RegistrationBadge status={r.status} />
+      </div>
       {r.status === 'REJECTED' && (
         <Alert variant="destructive" className="mb-4">
           <span className="font-medium">Prijava je zavrnjena.</span> {r.rejectionReason}
@@ -98,15 +115,13 @@ export default async function RegistrationReviewPage({
         editable={editable}
       />
 
-      <Section title="Dražitelj">
-        <dl className="divide-y rounded-lg border">
+      <Card title="Dražitelj">
+        <dl className="divide-y divide-divider">
           <Row label="Identiteta">
             <span className="flex flex-wrap items-center gap-2">
               <IdentityBadge status={b.status} />
               {b.status === 'VERIFIED' && b.verifiedAt && (
-                <span className="text-muted-foreground">
-                  potrjena {formatDateTime(b.verifiedAt)}
-                </span>
+                <span className="text-subtle">potrjena {formatDateTime(b.verifiedAt)}</span>
               )}
               {b.status === 'REJECTED' && <span>{b.rejectionReason}</span>}
             </span>
@@ -129,13 +144,13 @@ export default async function RegistrationReviewPage({
           <Row label="E-pošta">{user.email}</Row>
           <Row label="Telefon">{user.phone}</Row>
         </dl>
-      </Section>
+      </Card>
 
-      <Section title="Dokumenti dražitelja">
+      <Card title="Dokumenti dražitelja">
         {d.bidderDocuments.length === 0 && !d.statement ? (
-          <p className="text-sm text-muted-foreground">Dražitelj še ni naložil dokumentov.</p>
+          <p className="text-sm text-subtle">Dražitelj še ni naložil dokumentov.</p>
         ) : (
-          <ul className="divide-y rounded-lg border">
+          <ul className="divide-y divide-divider">
             {d.bidderDocuments.map((doc) => (
               <DocLink
                 key={doc.id}
@@ -155,13 +170,11 @@ export default async function RegistrationReviewPage({
             )}
           </ul>
         )}
-        {!d.statement && (
-          <p className="text-sm text-muted-foreground">Podpisana izjava še ni naložena.</p>
-        )}
-      </Section>
+        {!d.statement && <p className="text-sm text-subtle">Podpisana izjava še ni naložena.</p>}
+      </Card>
 
-      <Section title="Varščina">
-        <dl className="divide-y rounded-lg border">
+      <Card title="Varščina">
+        <dl className="divide-y divide-divider">
           <Row label="Stanje">
             <DepositBadge status={r.depositStatus} />
           </Row>
@@ -174,7 +187,7 @@ export default async function RegistrationReviewPage({
           <Row label="Prijava oddana">{formatDateTime(r.createdAt)}</Row>
           <Row label="Rok za prijavo">{formatDateTime(auction.registrationDeadline)}</Row>
         </dl>
-      </Section>
+      </Card>
     </>
   );
 }
