@@ -1,21 +1,18 @@
 'use client';
 
-import {
-  type BidderProfileDto,
-  BIDDER_TYPE_LABEL,
-  BIDDER_TYPES,
-  type BidderType,
-} from '@domik/shared';
+import { type BidderProfileDto, type BidderType } from '@domik/shared';
 import { useRouter } from 'next/navigation';
 import { type SubmitEvent, useRef, useState } from 'react';
 import { Field, invalidProps } from '@/components/form/field';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { CheckboxRow } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Segmented } from '@/components/ui/segmented';
 import { apiJson } from '@/lib/api-client';
 import { textField } from '@/lib/form';
 import { useVatAutofill } from '@/lib/use-vat-autofill';
-import { cn } from '@/lib/utils';
 
 export function ProfileForm({
   initial,
@@ -37,7 +34,7 @@ export function ProfileForm({
     initial?.actsAsLegalRepresentative ?? true,
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [message, setMessage] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
+  const [message, setMessage] = useState<{ text: string } | null>(null);
   const [pending, setPending] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const vat = useVatAutofill(formRef, { companyName: 'name', address: 'address' });
@@ -62,11 +59,12 @@ export function ProfileForm({
     setPending(false);
     if (!result.ok) {
       setErrors(result.fields);
-      setMessage({ kind: 'error', text: result.message });
+      setMessage({ text: result.message });
       return;
     }
     setErrors({});
-    setMessage({ kind: 'success', text: 'Podatki so shranjeni.' });
+    // Back to the read-only view of the profile.
+    router.replace('/drazitelj/profil');
     router.refresh();
   }
 
@@ -110,30 +108,20 @@ export function ProfileForm({
       className="grid gap-4 sm:grid-cols-2"
       noValidate
     >
-      <fieldset className="grid gap-3 sm:col-span-2 sm:grid-cols-2" disabled={locked}>
-        <legend className="sr-only">Vrsta dražitelja</legend>
-        {BIDDER_TYPES.map((t) => (
-          <label
-            key={t}
-            htmlFor={`type-${t}`}
-            className={cn(
-              'flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm font-medium',
-              type === t && 'border-primary ring-1 ring-primary',
-            )}
-          >
-            <input
-              id={`type-${t}`}
-              type="radio"
-              name="type"
-              checked={type === t}
-              onChange={() => {
-                setType(t);
-              }}
-            />
-            {BIDDER_TYPE_LABEL[t]}
-          </label>
-        ))}
-      </fieldset>
+      <div className="grid gap-2 sm:col-span-2">
+        <Label>Kupujem kot</Label>
+        <Segmented
+          label="Kupujem kot"
+          value={type}
+          onChange={(t) => {
+            if (!locked) setType(t);
+          }}
+          options={[
+            { value: 'PERSON', label: 'Fizična oseba' },
+            { value: 'COMPANY', label: 'Podjetje' },
+          ]}
+        />
+      </div>
 
       {type === 'COMPANY' && (
         <>
@@ -180,40 +168,30 @@ export function ProfileForm({
       })}
 
       {type === 'COMPANY' && (
-        <label
-          className="flex items-start gap-2 self-end pb-2 text-sm"
-          htmlFor="actsAsLegalRepresentative"
+        <CheckboxRow
+          id="actsAsLegalRepresentative"
+          className="self-end pb-2"
+          checked={isRepresentative}
+          disabled={locked}
+          onChange={(e) => {
+            setIsRepresentative(e.target.checked);
+          }}
         >
-          <input
-            id="actsAsLegalRepresentative"
-            type="checkbox"
-            className="mt-0.5 size-4"
-            checked={isRepresentative}
-            disabled={locked}
-            onChange={(e) => {
-              setIsRepresentative(e.target.checked);
-            }}
-          />
-          <span>
-            Oseba, ki bo dražila, je zakoniti zastopnik
-            <span className="block text-xs text-muted-foreground">
-              Če ni, spodaj naložite pooblastilo zakonitega zastopnika.
-            </span>
+          Oseba, ki bo dražila, je zakoniti zastopnik
+          <span className="block text-[13px] text-subtle">
+            Če ni, spodaj naložite pooblastilo zakonitega zastopnika.
           </span>
-        </label>
+        </CheckboxRow>
       )}
 
       {message && (
-        <Alert
-          variant={message.kind === 'error' ? 'destructive' : 'success'}
-          className="sm:col-span-2"
-        >
+        <Alert variant="destructive" className="sm:col-span-2">
           {message.text}
         </Alert>
       )}
       {!locked && (
         <div className="sm:col-span-2">
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" size="lg" disabled={pending}>
             {pending ? 'Shranjevanje …' : 'Shrani podatke'}
           </Button>
         </div>
