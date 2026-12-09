@@ -119,9 +119,9 @@ export function BankImport() {
     <div className="grid gap-6">
       <form
         onSubmit={(e) => void onUpload(e)}
-        className="flex flex-wrap items-end gap-3 rounded-xl border border-dashed p-4"
+        className="flex flex-wrap items-end gap-3 rounded-3xl border border-border bg-card p-5 sm:p-[22px]"
       >
-        <label className="grid gap-1.5 text-sm font-medium" htmlFor="file">
+        <label className="grid gap-1.5 text-[13px] font-semibold text-ink-2" htmlFor="file">
           Bančni izpisek (camt.053 XML ali CSV)
           <Input
             id="file"
@@ -154,34 +154,34 @@ export function BankImport() {
 
       {proposal && (
         <>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-subtle">
             Prebranih prilivov: {proposal.transactionCount}. Predlaganih ujemanj z odprtimi
             varščinami: {proposal.matches.length}. Izpisek se ne shrani.
           </p>
 
           {proposal.matches.length > 0 && (
-            <div className="overflow-x-auto rounded-lg border">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/50 text-left text-muted-foreground">
+            <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+              <table className="w-full text-[15px]">
+                <thead className="border-b border-border text-left text-xs text-subtle">
                   <tr>
-                    <th className="px-3 py-2">
+                    <th className="px-4 py-3">
                       <span className="sr-only">Izberi</span>
                     </th>
-                    <th className="px-3 py-2 font-medium">Plačilo</th>
-                    <th className="px-3 py-2 font-medium">Dražitelj in dražba</th>
-                    <th className="px-3 py-2 font-medium">Sklic</th>
-                    <th className="px-3 py-2 font-medium">Ocena</th>
+                    <th className="px-4 py-3 font-semibold">Plačilo</th>
+                    <th className="px-4 py-3 font-semibold">Dražitelj in dražba</th>
+                    <th className="px-4 py-3 font-semibold">Sklic</th>
+                    <th className="px-4 py-3 font-semibold">Ocena</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y">
+                <tbody className="divide-y divide-divider">
                   {proposal.matches.map((m) => {
                     const blocked = m.confidence === 'AMOUNT_MISMATCH';
                     return (
-                      <tr key={m.registrationId} className={blocked ? 'bg-muted/30' : undefined}>
-                        <td className="px-3 py-2 align-top">
+                      <tr key={m.registrationId} className={blocked ? 'bg-page' : undefined}>
+                        <td className="px-4 py-3.5 align-top">
                           <input
                             type="checkbox"
-                            className="mt-1 size-4"
+                            className="mt-1 size-4 accent-brand"
                             aria-label={`Potrdi plačilo ${m.pseudonym}`}
                             checked={selected.has(m.registrationId)}
                             disabled={blocked}
@@ -190,32 +190,32 @@ export function BankImport() {
                             }}
                           />
                         </td>
-                        <td className="px-3 py-2 align-top">
+                        <td className="px-4 py-3.5 align-top">
                           <div className="font-medium">
                             {formatCents(m.transaction.amountCents)}
                           </div>
-                          <div className="text-muted-foreground">
+                          <div className="text-subtle">
                             {m.transaction.payerName || 'neznan plačnik'} ·{' '}
                             {slDate(m.transaction.bookingDate)}
                           </div>
                         </td>
-                        <td className="px-3 py-2 align-top">
+                        <td className="px-4 py-3.5 align-top">
                           <div className="font-medium">
                             {m.bidderName} ({m.pseudonym})
                           </div>
-                          <div className="text-muted-foreground">
+                          <div className="text-subtle">
                             {m.lotTitle} · {m.caseNumber} · varščina {formatCents(m.depositCents)}
                           </div>
                         </td>
-                        <td className="px-3 py-2 align-top font-mono whitespace-nowrap">
+                        <td className="px-4 py-3.5 align-top font-mono whitespace-nowrap">
                           {m.paymentReference}
                         </td>
-                        <td className="px-3 py-2 align-top">
+                        <td className="px-4 py-3.5 align-top">
                           <Badge variant={CONFIDENCE[m.confidence].variant}>
                             {CONFIDENCE[m.confidence].label}
                           </Badge>
                           {blocked && (
-                            <div className="mt-1 text-xs text-muted-foreground">
+                            <div className="mt-1 text-xs text-subtle">
                               Ni mogoče potrditi kot plačano.
                             </div>
                           )}
@@ -235,11 +235,11 @@ export function BankImport() {
           </div>
 
           {proposal.unmatched.length > 0 && (
-            <details className="rounded-lg border px-4 py-3 text-sm">
-              <summary className="cursor-pointer font-medium">
+            <details className="rounded-2xl border border-border bg-card px-5 py-4 text-[15px]">
+              <summary className="cursor-pointer font-semibold">
                 Prilivi brez ujemanja ({proposal.unmatched.length})
               </summary>
-              <ul className="mt-2 grid gap-1 text-muted-foreground">
+              <ul className="mt-2 grid gap-1 text-subtle">
                 {proposal.unmatched.map((t) => (
                   <li key={`${t.line}-${t.bankReference ?? ''}`}>
                     {slDate(t.bookingDate)} · {formatCents(t.amountCents)} ·{' '}

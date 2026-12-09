@@ -12,7 +12,6 @@ export default async function BankImportPage() {
       <PageHeader
         title="Uvoz bančnega izpiska"
         subtitle="Naložite izpisek računa stečajnega dolžnika. Sistem po sklicu, znesku in plačniku predlaga, katere varščine so plačane; potrdite jih vi."
-        back={{ href: '/upravitelj', label: 'Postopki in dražbe' }}
       />
       <BankImport />
     </>
