@@ -181,6 +181,13 @@ export default async function RegistrationReviewPage({
           </ul>
         )}
         {!d.statement && <p className="text-sm text-subtle">Podpisana izjava še ni naložena.</p>}
+        {d.statementSignature && (
+          <p className="text-sm text-subtle">
+            Izjavo je podpisal v portalu {d.statementSignature.signerName},{' '}
+            {formatDateTime(d.statementSignature.signedAt)}
+            {d.statementSignature.ipAddress ? ` (IP ${d.statementSignature.ipAddress})` : ''}.
+          </p>
+        )}
       </Card>
 
       <Card title="Varščina">

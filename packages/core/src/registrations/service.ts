@@ -3,6 +3,7 @@ import type {
   AuctionRow,
   BidderProfileRow,
   DocumentRow,
+  DocumentSignatureRow,
   Repositories,
 } from '@domik/db';
 import {
@@ -28,7 +29,7 @@ import { auctionRulesSummary } from '../public/rules';
 import { requireOwnAuction, requireTrustee } from '../trustee/access';
 import { buildStatementContent, type DocumentContent } from './statement';
 
-type Detailed = NonNullable<
+export type Detailed = NonNullable<
   Awaited<ReturnType<Repositories['auctionRegistrations']['findDetailed']>>
 >;
 
@@ -41,7 +42,10 @@ export const pseudonymFor = (seq: number): string => `Dražitelj ${seq}`;
 // Bidder side
 // ---------------------------------------------------------------------------
 
-async function requireBidderProfile(repos: Repositories, actor: Actor): Promise<BidderProfileRow> {
+export async function requireBidderProfile(
+  repos: Repositories,
+  actor: Actor,
+): Promise<BidderProfileRow> {
   if (actor.role !== 'BIDDER') {
     throw new DomainError('FORBIDDEN', 'Na dražbo se lahko prijavi samo dražitelj.');
   }
@@ -53,7 +57,7 @@ async function requireBidderProfile(repos: Repositories, actor: Actor): Promise<
 }
 
 /** Registration is open while the auction is published and the deadline has not passed. */
-function assertRegistrationOpen(auction: AuctionRow, now: Date): void {
+export function assertRegistrationOpen(auction: AuctionRow, now: Date): void {
   if (auction.status !== 'PUBLISHED' || auction.publishedAt === null) {
     throw new DomainError('CONFLICT', 'Prijava na to dražbo ni mogoča.');
   }
@@ -180,7 +184,11 @@ export function depositPaymentFor(
   };
 }
 
-async function requireOwnRegistration(ctx: ServiceContext, actor: Actor, registrationId: string) {
+export async function requireOwnRegistration(
+  ctx: ServiceContext,
+  actor: Actor,
+  registrationId: string,
+) {
   const profile = await requireBidderProfile(ctx.uow.repos, actor);
   const detailed = await ctx.uow.repos.auctionRegistrations.findDetailed(registrationId);
   if (detailed?.bidder.id !== profile.id) throw notFound('Prijava');
@@ -194,11 +202,18 @@ export interface MyRegistration {
   identityStatus: BidderProfileRow['status'];
   payment: DepositPayment;
   statement: DocumentRow | null;
+  /** Set when the statement was signed in the portal (not uploaded). */
+  statementSignature: DocumentSignatureRow | null;
   /** Can the signed statement still be uploaded / replaced? */
   canUploadStatement: boolean;
 }
 
-function toMyRegistration(d: Detailed, statement: DocumentRow | null, now: Date): MyRegistration {
+function toMyRegistration(
+  d: Detailed,
+  statement: DocumentRow | null,
+  statementSignature: DocumentSignatureRow | null,
+  now: Date,
+): MyRegistration {
   return {
     registration: d.registration,
     auction: d.auction,
@@ -206,6 +221,7 @@ function toMyRegistration(d: Detailed, statement: DocumentRow | null, now: Date)
     identityStatus: d.bidder.status,
     payment: depositPaymentFor(d),
     statement,
+    statementSignature,
     canUploadStatement:
       d.registration.status === 'PENDING' &&
       d.auction.status === 'PUBLISHED' &&
@@ -226,10 +242,13 @@ export async function getMyRegistrationForAuction(
   if (!reg) return null;
   const d = await repos.auctionRegistrations.findDetailed(reg.id);
   if (!d) return null;
-  const statement = reg.statementSignedDocId
-    ? await repos.documents.findById(reg.statementSignedDocId)
-    : undefined;
-  return toMyRegistration(d, statement ?? null, ctx.clock.now());
+  const [statement, signature] = reg.statementSignedDocId
+    ? await Promise.all([
+        repos.documents.findById(reg.statementSignedDocId),
+        repos.documentSignatures.findByDocument(reg.statementSignedDocId),
+      ])
+    : [undefined, undefined];
+  return toMyRegistration(d, statement ?? null, signature ?? null, ctx.clock.now());
 }
 
 export { listMyAuctions } from './overview';
@@ -248,17 +267,19 @@ export async function getStatementContent(
   registrationId: string,
 ): Promise<{ content: DocumentContent; filename: string }> {
   const d = await requireOwnRegistration(ctx, actor, registrationId);
-  return {
-    content: buildStatementContent({
-      bidder: d.bidder,
-      auction: d.auction,
-      lot: d.lot,
-      case: d.case,
-      registration: d.registration,
-      rules: auctionRulesSummary(configOf(d.auction)),
-    }),
-    filename: `izjava-drazba-${d.auction.number}.pdf`,
-  };
+  return { content: statementContentFor(d), filename: `izjava-drazba-${d.auction.number}.pdf` };
+}
+
+/** The statement of a registration, exactly as the bidder downloads or signs it. */
+export function statementContentFor(d: Detailed): DocumentContent {
+  return buildStatementContent({
+    bidder: d.bidder,
+    auction: d.auction,
+    lot: d.lot,
+    case: d.case,
+    registration: d.registration,
+    rules: auctionRulesSummary(configOf(d.auction)),
+  });
 }
 
 /** Deposit payment data + UPN QR content for the bidder's own registration. */
@@ -305,7 +326,11 @@ export async function uploadSignedStatement(
       await repos.auctionRegistrations.update(d.registration.id, { statementSignedDocId: row.id });
     },
   );
-  if (previous) await removeDocument(ctx, actor, previous);
+  // A statement signed in the portal is evidence: it stays, only the pointer moves.
+  const signed = previous
+    ? await ctx.uow.repos.documentSignatures.findByDocument(previous.id)
+    : undefined;
+  if (previous && !signed) await removeDocument(ctx, actor, previous);
   return doc;
 }
 
@@ -338,6 +363,8 @@ export async function listAuctionRegistrations(
 export interface RegistrationReview extends Detailed {
   bidderDocuments: DocumentRow[];
   statement: DocumentRow | null;
+  /** Set when the statement was signed in the portal (not uploaded). */
+  statementSignature: DocumentSignatureRow | null;
   /** What still prevents approval; empty = can be approved. */
   blockers: string[];
   /** Does the identity provider need the trustee to decide? */
@@ -361,16 +388,17 @@ export async function getRegistrationReview(
 ): Promise<RegistrationReview> {
   const d = await requireReviewable(ctx, actor, registrationId);
   const { repos } = ctx.uow;
-  const [bidderDocuments, statement] = await Promise.all([
+  const statementId = d.registration.statementSignedDocId;
+  const [bidderDocuments, statement, statementSignature] = await Promise.all([
     repos.documents.listByOwner('BIDDER_PROFILE', d.bidder.id),
-    d.registration.statementSignedDocId
-      ? repos.documents.findById(d.registration.statementSignedDocId)
-      : undefined,
+    statementId ? repos.documents.findById(statementId) : undefined,
+    statementId ? repos.documentSignatures.findByDocument(statementId) : undefined,
   ]);
   return {
     ...d,
     bidderDocuments,
     statement: statement ?? null,
+    statementSignature: statementSignature ?? null,
     blockers: approvalBlockers(d),
     identityNeedsReview: ctx.identity.requiresHumanReview,
   };

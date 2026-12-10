@@ -375,3 +375,40 @@ export const auctionRegistrations = pgTable(
     ),
   ],
 );
+
+// ---------------------------------------------------------------------------
+// Document signatures (podpis v portalu)
+// ---------------------------------------------------------------------------
+/**
+ * A document signed in the portal (court evidence, append-only). MVP method CLICK: signed-in
+ * bidder with a reviewed identity types their name and confirms; SMS_OTP adds a code later.
+ */
+export const documentSignatures = pgTable(
+  'document_signatures',
+  {
+    id: id(),
+    registrationId: uuid()
+      .notNull()
+      .references(() => auctionRegistrations.id, { onDelete: 'restrict' }),
+    /** The stored signed PDF (content + signature block). */
+    documentId: uuid()
+      .notNull()
+      .references(() => documents.id, { onDelete: 'restrict' }),
+    signerUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    /** Name as typed by the signer. */
+    signerName: text().notNull(),
+    method: text().notNull(),
+    /** sha256 of the content shown to the signer before signing. */
+    contentSha256: char({ length: 64 }).notNull(),
+    ipAddress: text(),
+    userAgent: text(),
+    signedAt: tstz().notNull(),
+  },
+  (t) => [
+    unique('document_signatures_registration_document_unique').on(t.registrationId, t.documentId),
+    index().on(t.registrationId),
+    check('document_signatures_method', sql`${t.method} IN ('CLICK', 'SMS_OTP')`),
+  ],
+);

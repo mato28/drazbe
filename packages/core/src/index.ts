@@ -33,6 +33,8 @@ export * as bidderService from './bidders/service';
 export * as identityReviewService from './bidders/identity-review';
 export type { IdentityReviewItem } from './bidders/identity-review';
 export * as registrationService from './registrations/service';
+export * as statementSigningService from './registrations/signing';
+export type { StatementSigning } from './registrations/signing';
 export * as caseService from './cases/service';
 export * as documentService from './documents/service';
 export * as lotService from './lots/service';

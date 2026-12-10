@@ -130,3 +130,21 @@ export const biddingAccessSchema = z.object({
   isPreemptionHolder: z.boolean(),
 });
 export type BiddingAccess = z.infer<typeof biddingAccessSchema>;
+
+/** "Podpiši dokument": simple electronic signature of the statement in the portal. */
+export const statementSignatureSchema = z.object({
+  /** Name as typed by the bidder; must match the profile. */
+  signerName: requiredText(200),
+  agree: z.literal(true, { error: 'Potrdite, da ste dokument prebrali in se z njim strinjate.' }),
+  /** Fingerprint of the text the bidder was shown; signing fails if it has changed since. */
+  contentSha256: z.string().regex(/^[0-9a-f]{64}$/),
+});
+export type StatementSignatureInput = z.infer<typeof statementSignatureSchema>;
+
+export const statementSignatureDtoSchema = z.object({
+  id: z.uuid(),
+  documentId: z.uuid(),
+  signerName: z.string(),
+  signedAt: z.iso.datetime(),
+});
+export type StatementSignatureDto = z.infer<typeof statementSignatureDtoSchema>;

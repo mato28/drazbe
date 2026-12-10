@@ -359,7 +359,7 @@ export default async function AuctionRegistrationPage({
   }
 
   // --- registered: steps -----------------------------------------------------
-  const { payment, statement, canUploadStatement, identityStatus } = mine;
+  const { payment, statement, statementSignature, canUploadStatement, identityStatus } = mine;
   // After the auction the deposit becomes APPLIED / REFUND_PENDING / … — it was still paid.
   const paid = r.depositStatus !== 'PENDING';
   const approved = r.status === 'APPROVED';
@@ -392,9 +392,18 @@ export default async function AuctionRegistrationPage({
           <div className="min-w-0 flex-1">
             <div className="text-base font-medium">Izjava dražitelja</div>
             <div className={cn('mt-0.5 text-[13px]', statement ? 'text-success' : 'text-subtle')}>
-              {statement ? `Naloženo ${formatDateTime(statement.createdAt)}` : 'Čaka na podpis'}
+              {statementSignature
+                ? `Podpisano ${formatDateTime(statementSignature.signedAt)}`
+                : statement
+                  ? `Naloženo ${formatDateTime(statement.createdAt)}`
+                  : 'Čaka na podpis'}
             </div>
           </div>
+          {statement === null && canUploadStatement && (
+            <Button asChild size="sm">
+              <Link href={`/drazitelj/drazbe/${auction.id}/podpis`}>Podpiši</Link>
+            </Button>
+          )}
           <a
             href={
               statement ? `/api/documents/${statement.id}` : `/api/registrations/${r.id}/statement`
@@ -410,8 +419,9 @@ export default async function AuctionRegistrationPage({
           <div className="grid gap-3 border-t border-divider py-3.5 text-sm text-ink-2">
             {statement === null && (
               <p>
-                Izjavo podpišite (lastnoročno in skenirajte ali z elektronskim podpisom) in jo
-                naložite do {formatDateTime(auction.registrationDeadline)}.
+                Izjavo podpišite v portalu do {formatDateTime(auction.registrationDeadline)}. Lahko
+                jo tudi prenesete, podpišete lastnoročno ali s kvalificiranim elektronskim podpisom
+                in naložite.
               </p>
             )}
             {canUploadStatement && (

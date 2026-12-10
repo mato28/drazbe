@@ -6,6 +6,7 @@ import { auditLogRepository } from './audit-log';
 import { bidderProfilesRepository } from './bidder-profiles';
 import { bidAttemptsRepository } from './bid-attempts';
 import { bidsRepository } from './bids';
+import { documentSignaturesRepository } from './document-signatures';
 import { documentsRepository } from './documents';
 import { insolvencyCasesRepository } from './insolvency-cases';
 import { locksRepository } from './locks';
@@ -23,6 +24,7 @@ export function createRepositories(db: Executor) {
     insolvencyCases: insolvencyCasesRepository(db),
     lots: lotsRepository(db),
     documents: documentsRepository(db),
+    documentSignatures: documentSignaturesRepository(db),
     auctions: auctionsRepository(db),
     bidderProfiles: bidderProfilesRepository(db),
     auctionRegistrations: auctionRegistrationsRepository(db),
@@ -67,6 +69,7 @@ export * from './audit-log';
 export * from './bidder-profiles';
 export * from './bid-attempts';
 export * from './bids';
+export * from './document-signatures';
 export * from './documents';
 export * from './insolvency-cases';
 export * from './locks';
