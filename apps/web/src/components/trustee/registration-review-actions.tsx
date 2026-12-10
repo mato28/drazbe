@@ -35,6 +35,7 @@ export function RegistrationReviewActions({
   registrationStatus,
   blockers,
   preemptionEnabled,
+  preemptionClaimed,
   isPreemptionHolder,
   preemptionRank,
   editable,
@@ -48,6 +49,8 @@ export function RegistrationReviewActions({
   registrationStatus: RegistrationStatus;
   blockers: string[];
   preemptionEnabled: boolean;
+  /** The bidder declared a pre-emption right at registration. */
+  preemptionClaimed: boolean;
   isPreemptionHolder: boolean;
   preemptionRank: number | null;
   /** False once the auction is past the registration phase. */
@@ -187,6 +190,12 @@ export function RegistrationReviewActions({
 
         {preemptionEnabled && (
           <Card title="Predkupna pravica">
+            {preemptionClaimed && !isPreemptionHolder && (
+              <Alert variant="warning">
+                Dražitelj navaja, da ima predkupno pravico. Preverite dokazilo (npr.
+                zemljiškoknjižni izpisek ali pogodbo) in ga označite kot upravičenca.
+              </Alert>
+            )}
             <form
               className="flex flex-wrap items-end gap-2"
               onSubmit={(e: SubmitEvent<HTMLFormElement>) => {

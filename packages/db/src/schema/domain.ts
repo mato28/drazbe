@@ -348,6 +348,8 @@ export const auctionRegistrations = pgTable(
     refundedAt: tstz(),
     /** The pain.001 refund order this deposit was included in. */
     refundOrderDocId: uuid().references(() => documents.id, { onDelete: 'restrict' }),
+    /** The bidder declared at registration that they hold a pre-emption right (to be verified). */
+    preemptionClaimed: boolean().notNull().default(false),
     isPreemptionHolder: boolean().notNull().default(false),
     // LEGAL-REVIEW: ordering of multiple pre-emption holders — see docs/legal-review.md
     preemptionRank: integer(),

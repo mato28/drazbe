@@ -65,10 +65,12 @@ function assertRegistrationOpen(auction: AuctionRow, now: Date): void {
 }
 
 /** Registers the signed-in bidder for an auction: assigns the pseudonym and the deposit sklic. */
+// LEGAL-REVIEW: pre-emption right declared by the bidder at registration — what proof the trustee needs — see docs/legal-review.md
 export async function registerForAuction(
   ctx: ServiceContext,
   actor: Actor,
   auctionId: string,
+  input: { claimsPreemption?: boolean } = {},
 ): Promise<AuctionRegistrationRow> {
   const profile = await requireBidderProfile(ctx.uow.repos, actor);
   if (profile.status === 'REJECTED') {
@@ -94,6 +96,9 @@ export async function registerForAuction(
     if (await repos.auctionRegistrations.findByAuctionAndBidder(auctionId, profile.id)) {
       throw new DomainError('CONFLICT', 'Na to dražbo ste že prijavljeni.');
     }
+    if (input.claimsPreemption && !auction.preemptionEnabled) {
+      throw new DomainError('CONFLICT', 'Pri tej dražbi predkupna pravica ni predvidena.');
+    }
     const lot = await repos.lots.findById(auction.lotId);
 
     const seq = await repos.auctionRegistrations.nextSeq(auctionId);
@@ -104,6 +109,7 @@ export async function registerForAuction(
       pseudonym: pseudonymFor(seq),
       paymentReference: buildDepositReference(auction.number, seq),
       refundIban: profile.refundIban,
+      preemptionClaimed: input.claimsPreemption ?? false,
     });
     await repos.auditLog.append({
       actorId: actor.userId,

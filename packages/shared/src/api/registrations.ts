@@ -99,6 +99,13 @@ export const confirmDepositMatchesSchema = z.object({
 });
 export type ConfirmDepositMatches = z.infer<typeof confirmDepositMatchesSchema>;
 
+/** Bidder's registration for an auction (step 1, "Pogoji"). */
+export const registrationInputSchema = z.object({
+  /** "Imam predkupno pravico": the trustee verifies it before marking them a holder. */
+  claimsPreemption: z.boolean().default(false),
+});
+export type RegistrationInput = z.infer<typeof registrationInputSchema>;
+
 export const registrationDtoSchema = z.object({
   id: z.uuid(),
   auctionId: z.uuid(),
@@ -109,6 +116,7 @@ export const registrationDtoSchema = z.object({
   depositStatus: z.enum(DEPOSIT_STATUSES),
   identityStatus: z.enum(VERIFICATION_STATUSES),
   statementUploaded: z.boolean(),
+  preemptionClaimed: z.boolean(),
   isPreemptionHolder: z.boolean(),
   preemptionRank: z.number().int().nullable(),
   rejectionReason: z.string().nullable(),

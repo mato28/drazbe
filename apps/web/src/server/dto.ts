@@ -152,6 +152,7 @@ export function toRegistrationDto(
     depositStatus: row.depositStatus,
     identityStatus,
     statementUploaded: row.statementSignedDocId !== null,
+    preemptionClaimed: row.preemptionClaimed,
     isPreemptionHolder: row.isPreemptionHolder,
     preemptionRank: row.preemptionRank,
     rejectionReason: row.rejectionReason,

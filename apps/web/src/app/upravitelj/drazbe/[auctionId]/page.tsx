@@ -662,7 +662,9 @@ export default async function AuctionPage({
                       <div className="mt-0.5 text-[13px] text-subtle">
                         {r.pseudonym} · identiteta{' '}
                         {IDENTITY_STATUS_LABEL[bidder.status].toLowerCase()}
-                        {r.isPreemptionHolder && ` · predkupni upravičenec (${r.preemptionRank})`}
+                        {r.isPreemptionHolder
+                          ? ` · predkupni upravičenec (${String(r.preemptionRank)})`
+                          : r.preemptionClaimed && ' · navaja predkupno pravico'}
                       </div>
                     </Td>
                     <Td className="font-mono text-sm whitespace-nowrap">{r.paymentReference}</Td>

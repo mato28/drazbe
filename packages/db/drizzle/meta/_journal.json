@@ -92,6 +92,13 @@
       "when": 1796899637881,
       "tag": "0012_bidder_refund_iban",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796900014345,
+      "tag": "0013_registration_preemption_claim",
+      "breakpoints": true
     }
   ]
 }

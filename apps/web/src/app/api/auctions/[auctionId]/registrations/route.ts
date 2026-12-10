@@ -1,5 +1,6 @@
 import { registrationService } from '@domik/core';
-import { BIDDER, handle, idParam, TRUSTEE } from '@/server/api';
+import { registrationInputSchema } from '@domik/shared';
+import { BIDDER, handle, idParam, jsonBody, TRUSTEE } from '@/server/api';
 import { toRegistrationDto } from '@/server/dto';
 import { serviceContext } from '@/server/services';
 
@@ -24,7 +25,8 @@ export function POST(request: Request, { params }: Ctx): Promise<Response> {
     async (actor) => {
       const id = await idParam(params, 'auctionId');
       const ctx = serviceContext();
-      const row = await registrationService.registerForAuction(ctx, actor, id);
+      const input = await jsonBody(request, registrationInputSchema);
+      const row = await registrationService.registerForAuction(ctx, actor, id, input);
       const mine = await registrationService.getMyRegistrationForAuction(ctx, actor, id);
       return toRegistrationDto(row, mine?.identityStatus ?? 'PENDING');
     },

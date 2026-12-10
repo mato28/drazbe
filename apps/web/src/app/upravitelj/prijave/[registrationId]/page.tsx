@@ -111,6 +111,7 @@ export default async function RegistrationReviewPage({
         registrationStatus={r.status}
         blockers={d.blockers}
         preemptionEnabled={auction.preemptionEnabled}
+        preemptionClaimed={r.preemptionClaimed}
         isPreemptionHolder={r.isPreemptionHolder}
         preemptionRank={r.preemptionRank}
         editable={editable}

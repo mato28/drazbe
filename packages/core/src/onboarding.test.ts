@@ -394,6 +394,27 @@ describe('trustee review', () => {
     return { ...a, bidder, reg };
   }
 
+  it('records a declared pre-emption right only where the auction allows it', async () => {
+    const withPreemption = await publishedAuction(ascendingInput({ preemptionEnabled: true }));
+    const claimant = await readyBidder();
+    const reg = await registrationService.registerForAuction(
+      h.ctx,
+      claimant,
+      withPreemption.auction.id,
+      { claimsPreemption: true },
+    );
+    // Declared, not yet a holder: the trustee verifies and marks it.
+    expect(reg).toMatchObject({ preemptionClaimed: true, isPreemptionHolder: false });
+
+    const without = await publishedAuction(ascendingInput());
+    const e = await domainError(
+      registrationService.registerForAuction(h.ctx, await readyBidder(), without.auction.id, {
+        claimsPreemption: true,
+      }),
+    );
+    expect(e.message).toMatch(/ni predvidena/);
+  });
+
   it('is limited to the trustee who owns the auction', async () => {
     const { reg, bidder } = await pending();
     const other = await h.trustee();

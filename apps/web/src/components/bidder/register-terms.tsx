@@ -11,17 +11,27 @@ import { apiJson } from '@/lib/api-client';
 const row = 'border-b border-divider py-[18px] text-base last:border-b-0';
 
 /** Step 1 of the registration: accept the terms and the ZFPPIPP statement, then register. */
-export function RegisterTerms({ auctionId }: { auctionId: string }) {
+export function RegisterTerms({
+  auctionId,
+  preemptionEnabled,
+}: {
+  auctionId: string;
+  /** The auction allows pre-emption holders: offer "Imam predkupno pravico". */
+  preemptionEnabled: boolean;
+}) {
   const router = useRouter();
   const [terms, setTerms] = useState(false);
   const [notExcluded, setNotExcluded] = useState(false);
+  const [preemption, setPreemption] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   async function register() {
     setPending(true);
     setError(null);
-    const result = await apiJson('POST', `/api/auctions/${auctionId}/registrations`);
+    const result = await apiJson('POST', `/api/auctions/${auctionId}/registrations`, {
+      claimsPreemption: preemptionEnabled && preemption,
+    });
     setPending(false);
     if (!result.ok) {
       setError(result.message);
@@ -55,6 +65,17 @@ export function RegisterTerms({ auctionId }: { auctionId: string }) {
         >
           Izjavljam, da nisem oseba, ki je po ZFPPIPP izključena iz dražbe.
         </CheckboxRow>
+        {preemptionEnabled && (
+          <CheckboxRow
+            className={row}
+            checked={preemption}
+            onChange={(e) => {
+              setPreemption(e.target.checked);
+            }}
+          >
+            Imam predkupno pravico <span className="text-subtle">(neobvezno)</span>
+          </CheckboxRow>
+        )}
       </section>
       {error && <Alert variant="destructive">{error}</Alert>}
       <Button

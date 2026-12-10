@@ -1,0 +1,1 @@
+ALTER TABLE "auction_registrations" ADD COLUMN "preemption_claimed" boolean DEFAULT false NOT NULL;

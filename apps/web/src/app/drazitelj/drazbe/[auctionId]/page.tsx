@@ -195,7 +195,7 @@ export default async function AuctionRegistrationPage({
           </Button>
         </Alert>
       ) : (
-        <RegisterTerms auctionId={auction.id} />
+        <RegisterTerms auctionId={auction.id} preemptionEnabled={auction.preemptionEnabled} />
       ),
     );
   }
