@@ -30,6 +30,8 @@ export {
 export * from './validation/phone';
 export * as auctionService from './auctions/service';
 export * as bidderService from './bidders/service';
+export * as identityReviewService from './bidders/identity-review';
+export type { IdentityReviewItem } from './bidders/identity-review';
 export * as registrationService from './registrations/service';
 export * as caseService from './cases/service';
 export * as documentService from './documents/service';

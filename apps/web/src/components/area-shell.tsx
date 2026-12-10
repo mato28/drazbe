@@ -10,6 +10,7 @@ const NAV: Record<'ADMIN' | 'TRUSTEE', AreaNavItem[]> = {
   TRUSTEE: [
     { href: '/upravitelj', label: 'Stečajni dolžniki', icon: 'building', exact: true },
     { href: '/upravitelj/drazbe', label: 'Vse dražbe', icon: 'list' },
+    { href: '/upravitelj/identitete', label: 'Preverjanje identitete', icon: 'shield' },
     { href: '/upravitelj/placila', label: 'Uvoz izpiska', icon: 'file' },
   ],
 };
@@ -21,7 +22,16 @@ const ROLE_LABEL: Record<SessionUser['role'], string> = {
 };
 
 /** Trustee/admin portal: white left menu on desktop, top bar on small screens. */
-export function AreaShell({ user, children }: { user: SessionUser; children: ReactNode }) {
+export function AreaShell({
+  user,
+  badges = {},
+  children,
+}: {
+  user: SessionUser;
+  /** Counts shown next to menu items, by href. */
+  badges?: Record<string, number>;
+  children: ReactNode;
+}) {
   if (user.role === 'BIDDER') return <BidderShell>{children}</BidderShell>;
   return (
     <div className="min-h-dvh num lg:flex">
@@ -37,7 +47,7 @@ export function AreaShell({ user, children }: { user: SessionUser; children: Rea
             <SignOutButton />
           </div>
         </div>
-        <AreaNav items={NAV[user.role]} />
+        <AreaNav items={NAV[user.role].map((i) => ({ ...i, badge: badges[i.href] ?? 0 }))} />
         <div className="mt-auto hidden items-center gap-2.5 p-2 lg:flex">
           <Avatar name={user.name} className="size-9 text-sm" />
           <span className="min-w-0 flex-1">

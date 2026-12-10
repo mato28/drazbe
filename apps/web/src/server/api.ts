@@ -156,3 +156,20 @@ export async function uploadedFile(
   }
   return { filename: file.name, bytes: new Uint8Array(await file.arrayBuffer()), form };
 }
+
+/**
+ * An optional file field of a multipart form, size-checked. Returns null when absent or empty.
+ */
+export async function optionalFormFile(
+  form: FormData,
+  field: string,
+  maxBytes: number,
+): Promise<{ filename: string; bytes: Uint8Array } | null> {
+  const file = form.get(field);
+  if (!(file instanceof File) || file.size === 0) return null;
+  if (file.size > maxBytes) {
+    const message = `Datoteka je prevelika (največ ${Math.round(maxBytes / 1024 / 1024)} MB).`;
+    throw apiFailure(422, 'VALIDATION', message, { [field]: message });
+  }
+  return { filename: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
+}

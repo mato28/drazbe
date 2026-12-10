@@ -3,6 +3,7 @@ import { BIDDER_DOCUMENT_KINDS, DOCUMENT_KIND_LABEL, IDENTITY_STATUS_LABEL } fro
 import { ShieldAlert, ShieldCheck, ShieldX } from 'lucide-react';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { AccountFrame } from '@/components/bidder/account-frame';
@@ -88,37 +89,37 @@ export default async function BidderProfilePage({
     bidderService.getNotificationPreferences(serviceContext(), actor),
   ]);
   const p = o.profile;
-  const locked = p?.status === 'VERIFIED';
-  const editing = !p || (uredi !== undefined && !locked);
-  const company = p?.type === 'COMPANY';
-  const status = p && STATUS[p.status];
+  // No profile yet: identity is entered in sign-up step 2.
+  if (!p) redirect('/registracija/identiteta');
+  const locked = p.status === 'VERIFIED';
+  const editing = uredi !== undefined && !locked;
+  const company = p.type === 'COMPANY';
+  const status = STATUS[p.status];
 
   return (
     <AccountFrame>
-      {p && status && (
-        <div className={cn('flex items-center gap-3.5 rounded-2xl px-[18px] py-4', status.box)}>
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-card">
-            <status.icon className={cn('size-[18px]', status.ico)} aria-hidden />
+      <div className={cn('flex items-center gap-3.5 rounded-2xl px-[18px] py-4', status.box)}>
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-card">
+          <status.icon className={cn('size-[18px]', status.ico)} aria-hidden />
+        </span>
+        <span className={cn('text-[15px]', status.text)}>
+          <span className="font-semibold">
+            {p.status === 'VERIFIED'
+              ? 'Identiteta potrjena'
+              : `Identiteta: ${IDENTITY_STATUS_LABEL[p.status].toLowerCase()}`}
           </span>
-          <span className={cn('text-[15px]', status.text)}>
-            <span className="font-semibold">
-              {p.status === 'VERIFIED'
-                ? 'Identiteta potrjena'
-                : `Identiteta: ${IDENTITY_STATUS_LABEL[p.status].toLowerCase()}`}
+          {p.status === 'PENDING' && (
+            <span className="block text-ink-2">
+              Preveri jo upravitelj ob obravnavi vaše prve prijave na dražbo.
             </span>
-            {p.status === 'PENDING' && (
-              <span className="block text-ink-2">
-                Preveri jo upravitelj ob obravnavi vaše prve prijave na dražbo.
-              </span>
-            )}
-            {p.status === 'REJECTED' && (
-              <span className="block text-ink-2">
-                {p.rejectionReason} Popravite podatke ali dokumente in jih znova shranite.
-              </span>
-            )}
-          </span>
-        </div>
-      )}
+          )}
+          {p.status === 'REJECTED' && (
+            <span className="block text-ink-2">
+              {p.rejectionReason} Popravite podatke ali dokumente in jih znova shranite.
+            </span>
+          )}
+        </span>
+      </div>
 
       <Section
         title="Osebni podatki"
@@ -134,7 +135,7 @@ export default async function BidderProfilePage({
         {editing ? (
           <div className="pt-3 pb-2">
             <ProfileForm
-              initial={p ? toBidderProfileDto(p, o.phone) : null}
+              initial={toBidderProfileDto(p, o.phone)}
               defaultName={user.name}
               defaultPhone={o.phone ?? ''}
               defaultType={parseSignupBidderType(
@@ -161,70 +162,62 @@ export default async function BidderProfilePage({
         )}
       </Section>
 
-      {p && (
-        <Section
-          id="vracilo"
-          title="Vračilo varščin"
-          action={
-            p.refundIban &&
-            racun === undefined && (
-              <Link
-                href="/drazitelj/profil?racun#vracilo"
-                className="text-sm font-semibold text-link"
-              >
-                Uredi
-              </Link>
-            )
-          }
-        >
-          {!p.refundIban || racun !== undefined ? (
-            <RefundAccountForm
-              current={p.refundIban}
-              cancelHref={p.refundIban ? '/drazitelj/profil#vracilo' : null}
-            />
-          ) : (
-            <>
-              <Row label="IBAN" value={formatIban(p.refundIban)} />
-              <Row label="Imetnik" value={company ? p.companyName : p.fullName} />
-            </>
-          )}
-        </Section>
-      )}
+      <Section
+        id="vracilo"
+        title="Vračilo varščin"
+        action={
+          p.refundIban &&
+          racun === undefined && (
+            <Link
+              href="/drazitelj/profil?racun#vracilo"
+              className="text-sm font-semibold text-link"
+            >
+              Uredi
+            </Link>
+          )
+        }
+      >
+        {!p.refundIban || racun !== undefined ? (
+          <RefundAccountForm
+            current={p.refundIban}
+            cancelHref={p.refundIban ? '/drazitelj/profil#vracilo' : null}
+          />
+        ) : (
+          <>
+            <Row label="IBAN" value={formatIban(p.refundIban)} />
+            <Row label="Imetnik" value={company ? p.companyName : p.fullName} />
+          </>
+        )}
+      </Section>
 
       <Section title="Dokumenti">
         <div className="grid gap-4 pt-2 pb-2">
-          {p ? (
-            <>
-              {o.missing.length > 0 && (
-                <Alert variant="warning">
-                  <ul className="list-disc pl-5">
-                    {o.missing.map((m) => (
-                      <li key={m}>{m}</li>
-                    ))}
-                  </ul>
-                </Alert>
-              )}
-              <DocumentManager
-                uploadUrl="/api/bidder/documents"
-                kinds={BIDDER_DOCUMENT_KINDS.map((k) => ({
-                  value: k,
-                  label: DOCUMENT_KIND_LABEL[k] ?? k,
-                }))}
-                documents={o.documents.map(toDocumentDto)}
-                locked={locked}
-                note="Dokumente vidite samo vi in stečajni upravitelji dražb, na katere se prijavite. Naložite obe strani osebnega dokumenta."
-              />
-            </>
-          ) : (
-            <p className="text-sm text-subtle">
-              Najprej shranite podatke dražitelja, nato boste lahko naložili osebni dokument.
-            </p>
-          )}
+          <>
+            {o.missing.length > 0 && (
+              <Alert variant="warning">
+                <ul className="list-disc pl-5">
+                  {o.missing.map((m) => (
+                    <li key={m}>{m}</li>
+                  ))}
+                </ul>
+              </Alert>
+            )}
+            <DocumentManager
+              uploadUrl="/api/bidder/documents"
+              kinds={BIDDER_DOCUMENT_KINDS.map((k) => ({
+                value: k,
+                label: DOCUMENT_KIND_LABEL[k] ?? k,
+              }))}
+              documents={o.documents.map(toDocumentDto)}
+              locked={locked}
+              note="Dokumente vidite samo vi in stečajni upravitelji dražb, na katere se prijavite. Naložite obe strani osebnega dokumenta."
+            />
+          </>
         </div>
       </Section>
 
       <Section id="obvestila" title="Obvestila">
-        <NotificationSettings initial={prefs} disabled={!p} />
+        <NotificationSettings initial={prefs} disabled={false} />
       </Section>
     </AccountFrame>
   );

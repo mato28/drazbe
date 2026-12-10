@@ -41,6 +41,12 @@ export const bidderProfileInputSchema = z.object({
 });
 export type BidderProfileInput = z.infer<typeof bidderProfileInputSchema>;
 
+/** Sign-up step 2 ("Potrdite identiteto"): the `data` part; ID photos come as files. */
+export const identitySubmissionSchema = bidderProfileInputSchema.extend({
+  refundIban: requiredText(42),
+});
+export type IdentitySubmissionInput = z.infer<typeof identitySubmissionSchema>;
+
 /** Document kinds a bidder attaches to the profile. */
 export const BIDDER_DOCUMENT_KINDS = [
   'ID_DOCUMENT',

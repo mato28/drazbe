@@ -15,6 +15,7 @@ import {
 } from '@domik/shared';
 import { auditSnapshot } from '../audit';
 import { configOf } from '../auctions/service';
+import { applyIdentityDecision } from '../bidders/identity-review';
 import { missingOnboardingSteps } from '../bidders/service';
 import { type Actor, type ServiceContext } from '../context';
 import { removeDocument, storeDocument } from '../documents/service';
@@ -395,45 +396,7 @@ export async function decideIdentity(
   decision: IdentityDecision,
 ): Promise<BidderProfileRow> {
   const d = await requireReviewable(ctx, actor, registrationId);
-  if (!ctx.identity.requiresHumanReview) {
-    throw new DomainError(
-      'CONFLICT',
-      'Identiteto preverja zunanji ponudnik in je ni mogoče potrditi ročno.',
-    );
-  }
-  const docs = await ctx.uow.repos.documents.listByOwner('BIDDER_PROFILE', d.bidder.id);
-  if (decision.decision === 'VERIFIED' && missingOnboardingSteps(d.bidder, docs).length > 0) {
-    throw new DomainError(
-      'CONFLICT',
-      'Identitete ni mogoče potrditi, ker dražitelj ni naložil vseh dokumentov.',
-    );
-  }
-  const now = ctx.clock.now();
-
-  return ctx.uow.transaction(async (repos) => {
-    const row = await repos.bidderProfiles.update(d.bidder.id, {
-      status: decision.decision,
-      verifiedBy: actor.userId,
-      verifiedAt: decision.decision === 'VERIFIED' ? now : null,
-      rejectionReason: decision.decision === 'REJECTED' ? decision.reason : null,
-    });
-    if (!row) throw notFound('Profil dražitelja');
-    await repos.auditLog.append({
-      actorId: actor.userId,
-      entity: 'bidder_profile',
-      entityId: row.id,
-      action: decision.decision === 'VERIFIED' ? 'identity.verified' : 'identity.rejected',
-      before: { status: d.bidder.status },
-      after: {
-        status: row.status,
-        provider: ctx.identity.id,
-        registrationId,
-        ...(decision.decision === 'REJECTED' ? { reason: decision.reason } : {}),
-      },
-      at: now,
-    });
-    return row;
-  });
+  return applyIdentityDecision(ctx, actor, d.bidder, decision, { registrationId });
 }
 
 /** Marks one deposit paid inside an open transaction (shared by manual marking and import). */

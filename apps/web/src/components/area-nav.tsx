@@ -1,11 +1,11 @@
 'use client';
 
-import { Building2, FileText, List } from 'lucide-react';
+import { Building2, FileText, List, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 
-const ICONS = { building: Building2, list: List, file: FileText } as const;
+const ICONS = { building: Building2, list: List, file: FileText, shield: ShieldCheck } as const;
 
 export interface AreaNavItem {
   href: string;
@@ -13,6 +13,8 @@ export interface AreaNavItem {
   icon: keyof typeof ICONS;
   /** Active only on this exact path (not on deeper paths that have their own item). */
   exact?: boolean;
+  /** Small count after the label (e.g. identities waiting for review). */
+  badge?: number;
 }
 
 export function AreaNav({ items }: { items: AreaNavItem[] }) {
@@ -42,8 +44,13 @@ export function AreaNav({ items }: { items: AreaNavItem[] }) {
               on && 'bg-hover font-semibold text-ink',
             )}
           >
-            <Icon className="size-[18px]" strokeWidth={1.8} aria-hidden />
+            <Icon className="size-[18px] shrink-0" strokeWidth={1.8} aria-hidden />
             {item.label}
+            {item.badge ? (
+              <span className="ml-auto rounded-full bg-warning-bg px-2 py-0.5 text-xs font-semibold text-[#B45309]">
+                {item.badge}
+              </span>
+            ) : null}
           </Link>
         );
       })}

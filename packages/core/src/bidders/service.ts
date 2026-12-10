@@ -288,3 +288,69 @@ export async function saveRefundIban(
     return row;
   });
 }
+
+// ---------------------------------------------------------------------------
+// Sign-up step 2: "Potrdite identiteto"
+// ---------------------------------------------------------------------------
+
+export interface UploadedFile {
+  filename: string;
+  bytes: Uint8Array;
+}
+
+export interface IdentitySubmission {
+  profile: BidderProfileInput;
+  refundIban: string;
+  /** Front and back of the ID document; optional only if one is already uploaded. */
+  idFront: UploadedFile | null;
+  idBack: UploadedFile | null;
+}
+
+const extensionOf = (filename: string): string => {
+  const m = /\.([a-z0-9]{1,5})$/i.exec(filename);
+  return m?.[1] ? `.${m[1].toLowerCase()}` : '';
+};
+
+/**
+ * Data, both sides of the ID document and the refund account in one step. Everything is
+ * validated before anything is stored, so a mistake in one field stores nothing.
+ */
+export async function submitIdentity(
+  ctx: ServiceContext,
+  actor: Actor,
+  input: IdentitySubmission,
+): Promise<BidderProfileRow> {
+  requireBidderRole(actor);
+  const existing = await ctx.uow.repos.bidderProfiles.findByUserId(actor.userId);
+  if (existing?.status === 'VERIFIED') throw LOCKED;
+  const hasId =
+    existing !== undefined &&
+    (await ctx.uow.repos.documents.listByOwner('BIDDER_PROFILE', existing.id)).some(
+      (d) => d.kind === 'ID_DOCUMENT',
+    );
+
+  const errors: FieldErrors = validateBidderProfile(input.profile);
+  try {
+    parseIban(input.refundIban);
+  } catch {
+    errors.refundIban = 'IBAN ni veljaven.';
+  }
+  if (!hasId && !input.idFront) errors.idFront = 'Naložite sprednjo stran osebnega dokumenta.';
+  if (!hasId && !input.idBack) errors.idBack = 'Naložite zadnjo stran osebnega dokumenta.';
+  if (hasErrors(errors)) throw validationError(errors);
+
+  const profile = await saveProfile(ctx, actor, input.profile);
+  for (const [side, file] of [
+    ['spredaj', input.idFront],
+    ['zadaj', input.idBack],
+  ] as const) {
+    if (!file) continue;
+    await uploadDocument(ctx, actor, {
+      kind: 'ID_DOCUMENT',
+      filename: `osebni-dokument-${side}${extensionOf(file.filename)}`,
+      bytes: file.bytes,
+    });
+  }
+  await saveRefundIban(ctx, actor, input.refundIban);
+  return (await ctx.uow.repos.bidderProfiles.findById(profile.id)) ?? profile;
+}

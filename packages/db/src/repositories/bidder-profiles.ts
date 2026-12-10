@@ -1,7 +1,14 @@
-import { eq, sql } from 'drizzle-orm';
+import { desc, eq, inArray, sql } from 'drizzle-orm';
 import { one } from './_util';
 import { type Executor } from '../client';
-import { bidderProfiles, users } from '../schema';
+import {
+  auctionRegistrations,
+  auctions,
+  bidderProfiles,
+  insolvencyCases,
+  lots,
+  users,
+} from '../schema';
 
 export type BidderProfileRow = typeof bidderProfiles.$inferSelect;
 export type NewBidderProfile = typeof bidderProfiles.$inferInsert;
@@ -37,6 +44,25 @@ export function bidderProfilesRepository(db: Executor) {
         .from(bidderProfiles)
         .innerJoin(users, eq(bidderProfiles.userId, users.id))
         .where(sql`${type}::lot_type = ANY(${bidderProfiles.notifyCategories})`);
+    },
+    /**
+     * Bidders who registered for at least one auction of this trustee (the trustee may review
+     * their identity), with email and phone; most recently changed first.
+     */
+    async listForTrustee(trusteeId: string) {
+      const registeredWithTrustee = db
+        .select({ id: auctionRegistrations.bidderId })
+        .from(auctionRegistrations)
+        .innerJoin(auctions, eq(auctionRegistrations.auctionId, auctions.id))
+        .innerJoin(lots, eq(auctions.lotId, lots.id))
+        .innerJoin(insolvencyCases, eq(lots.caseId, insolvencyCases.id))
+        .where(eq(insolvencyCases.trusteeId, trusteeId));
+      return db
+        .select({ profile: bidderProfiles, email: users.email, phone: users.phone })
+        .from(bidderProfiles)
+        .innerJoin(users, eq(bidderProfiles.userId, users.id))
+        .where(inArray(bidderProfiles.id, registeredWithTrustee))
+        .orderBy(desc(bidderProfiles.updatedAt));
     },
     async setStatus(
       id: string,
