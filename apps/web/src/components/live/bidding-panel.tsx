@@ -66,6 +66,8 @@ function formatRemaining(ms: number): string {
   return d > 0 ? `${String(d)} ${d === 1 ? 'dan' : 'dni'} ${hms}` : hms;
 }
 
+/** Before the start, the countdown replaces the start date for the last 24 hours. */
+const START_COUNTDOWN_MS = 24 * 3600 * 1000;
 const startLabel = (iso: string) => `${formatDayMonth(iso)}, ${timeFmt.format(new Date(iso))}`;
 
 // --- building blocks -----------------------------------------------------------------------
@@ -266,15 +268,30 @@ function PanelBody({
     state.status === 'REGISTRATION_CLOSED' ||
     state.status === 'DRAFT'
   ) {
+    // The last day before the start: a live countdown instead of the date (time in the pill).
+    const soon = remaining !== null && remaining < START_COUNTDOWN_MS;
     return (
       <>
         <Head
           label="Izklicna cena"
-          pill={<Pill tone="brand">Začne {formatDayMonth(state.startsAt)}</Pill>}
+          pill={
+            <Pill tone="brand">
+              Začne{' '}
+              {soon
+                ? `ob ${timeFmt.format(new Date(state.startsAt))}`
+                : formatDayMonth(state.startsAt)}
+            </Pill>
+          }
         />
         <Price>{formatEuros(state.startingPriceCents)}</Price>
         <div className="mt-5 grid grid-cols-2 gap-2">
-          <Stat label="Začetek">{startLabel(state.startsAt)}</Stat>
+          {soon ? (
+            <Stat label="Do začetka">
+              <span role="timer">{formatRemaining(remaining)}</span>
+            </Stat>
+          ) : (
+            <Stat label="Začetek">{startLabel(state.startsAt)}</Stat>
+          )}
           <Stat label="Rok za varščino">{formatDayMonth(info.registrationDeadline)}</Stat>
         </div>
         <RegistrationCta info={info} />
