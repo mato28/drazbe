@@ -20,6 +20,7 @@ import { Input, InputWithSuffix } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
 import { apiJson } from '@/lib/api-client';
+import { NEW_AUCTION_FLAG } from '@/components/trustee/new-auction-steps';
 import { textField } from '@/lib/form';
 import { cn } from '@/lib/utils';
 
@@ -248,7 +249,7 @@ export function LotForm({
       setMessage({ kind: 'success', text: 'Spremembe so shranjene.' });
       router.refresh();
     } else {
-      router.push(`/upravitelj/predmeti/${result.data.id}`);
+      router.push(`/upravitelj/predmeti/${result.data.id}?${NEW_AUCTION_FLAG}`);
     }
   }
 
@@ -480,7 +481,7 @@ export function LotForm({
       {!disabled && (
         <div className={span[6]}>
           <Button type="submit" disabled={pending}>
-            {pending ? 'Shranjevanje …' : 'Shrani'}
+            {pending ? 'Shranjevanje …' : initial ? 'Shrani' : 'Naprej: fotografije in dokumenti'}
           </Button>
         </div>
       )}

@@ -7,7 +7,7 @@ import { formatDayMonth, formatEuros, formatTimeLeft } from '@/lib/format';
 type Row = auctionService.TrusteeAuctionOverview;
 
 /** "Konec": time left while live, the start before, the close date after. */
-function endLabel(a: Row, now: Date): string {
+export function auctionEndLabel(a: Row, now: Date): string {
   if (a.status === 'LIVE' || a.status === 'PREEMPTION')
     return (a.endsAt && formatTimeLeft(a.endsAt, now)?.replace(/^še /, '')) ?? '–';
   if (a.status === 'PUBLISHED' || a.status === 'REGISTRATION_CLOSED')
@@ -56,7 +56,7 @@ export function AuctionsTable({
             {formatEuros(a.currentPriceCents ?? a.startingPriceCents)}
           </Td>
           <Td align="right" className="whitespace-nowrap text-subtle">
-            {endLabel(a, now)}
+            {auctionEndLabel(a, now)}
           </Td>
         </tr>
       ))}
