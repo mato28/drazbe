@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { optionalText, requiredText } from './common';
+import { LOT_TYPES } from './lots';
 
 export const BIDDER_TYPES = ['PERSON', 'COMPANY'] as const;
 export type BidderType = (typeof BIDDER_TYPES)[number];
@@ -74,3 +75,14 @@ export const bidderProfileDtoSchema = z.object({
   rejectionReason: z.string().nullable(),
 });
 export type BidderProfileDto = z.infer<typeof bidderProfileDtoSchema>;
+
+/** Which emails a bidder wants (profile → Obvestila). */
+export const notificationPreferencesSchema = z.object({
+  /** Someone outbid them. */
+  outbid: z.boolean(),
+  /** One hour before an auction they are approved for ends. */
+  endingSoon: z.boolean(),
+  /** New auctions in these categories; empty = none. */
+  categories: z.array(z.enum(LOT_TYPES)).max(LOT_TYPES.length),
+});
+export type NotificationPreferences = z.infer<typeof notificationPreferencesSchema>;

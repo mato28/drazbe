@@ -173,7 +173,7 @@ export const lotInputSchema = z
       ...cleared,
       // Not a real estate: the (non-null) kind column holds OTHER and is never shown.
       propertyKind: v.type === 'REAL_ESTATE' ? (v.propertyKind ?? 'OTHER') : 'OTHER',
-    } as Omit<typeof v, 'propertyKind'> & { propertyKind: PropertyKind };
+    };
   });
 export type LotInput = z.infer<typeof lotInputSchema>;
 

@@ -96,6 +96,30 @@ const templates = {
   }),
   'sale.defaulted': z.object({ lotTitle: z.string(), reason: z.string(), url: z.string() }),
   'deposit.refunded': z.object({ lotTitle: z.string(), amount: z.string(), url: z.string() }),
+  'bid.outbid': z.object({
+    lotTitle: z.string(),
+    highest: z.string(),
+    yours: z.string(),
+    timeLeft: z.string(),
+    url: z.string(),
+    settingsUrl: z.string(),
+  }),
+  'auction.ending_soon': z.object({
+    lotTitle: z.string(),
+    price: z.string(),
+    endsAt: z.string(),
+    url: z.string(),
+    settingsUrl: z.string(),
+  }),
+  'auction.new': z.object({
+    lotTitle: z.string(),
+    category: z.string(),
+    startingPrice: z.string(),
+    startsAt: z.string(),
+    registrationDeadline: z.string(),
+    url: z.string(),
+    settingsUrl: z.string(),
+  }),
 } satisfies Record<string, z.ZodType>;
 
 export type TemplateName = keyof typeof templates;
@@ -158,6 +182,8 @@ interface Layout {
   link?: { label: string; url: string } | undefined;
   /** Small grey note under the button. */
   note?: string;
+  /** "Nastavitve obvestil" link in the footer of optional emails. */
+  settingsUrl?: string;
 }
 
 /** Email HTML in the Slobid design: grey page, white card, wordmark, title, figures, button. */
@@ -181,6 +207,9 @@ ${l.facts
   const note = l.note
     ? `<p style="margin:20px 0 0;font-size:13px;line-height:1.5;color:${C.subtle}">${escapeHtml(l.note)}</p>`
     : '';
+  const settings = l.settingsUrl
+    ? `<p style="margin:28px 0 0;padding-top:16px;border-top:1px solid ${C.divider};font-size:13px;color:${C.subtle}">Ta obvestila lahko izklopite v <a href="${escapeHtml(l.settingsUrl)}" style="color:${C.subtle}">nastavitvah obvestil</a>.</p>`
+    : '';
   return `<!doctype html><html lang="sl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(l.title)}</title></head>
 <body style="margin:0;padding:0;background:${C.page}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.page}"><tr><td align="center" style="padding:28px 16px">
@@ -189,7 +218,7 @@ ${l.facts
 <div style="font-size:22px;font-weight:800;letter-spacing:-0.7px;color:${C.ink}">Slo<span style="color:${C.brand}">bid</span><span style="color:${C.ink}">.</span></div>
 <h1 style="margin:28px 0 0;font-size:26px;line-height:1.2;font-weight:700;letter-spacing:-0.6px;color:${C.ink}">${escapeHtml(l.title)}</h1>
 ${l.paragraphs.map((p, i) => `<p style="margin:${i === 0 ? '12px' : '10px'} 0 0;font-size:16px;line-height:1.6;color:${C.ink2}">${escapeHtml(i === 0 ? capitalize(p) : p)}</p>`).join('\n')}
-${code}${facts}${button}${note}
+${code}${facts}${button}${note}${settings}
 </td></tr></table>
 </td></tr></table>
 </body></html>`;
@@ -218,18 +247,71 @@ function message(
   paragraphs: string[],
   link?: { label: string; url: string },
   facts?: [string, string][],
+  settingsUrl?: string,
 ): RenderedEmail {
   const text = [
     'Pozdravljeni,',
     ...paragraphs,
+    ...(facts ? [facts.map(([k, v]) => `${k}: ${v}`).join('\n')] : []),
     ...(link ? [`${link.label}: ${link.url}`] : []),
     BRAND,
+    ...(settingsUrl ? [`Nastavitve obvestil: ${settingsUrl}`] : []),
   ].join('\n\n');
-  const html = layoutHtml({ title: subject, paragraphs, link, ...(facts ? { facts } : {}) });
+  const html = layoutHtml({
+    title: subject,
+    paragraphs,
+    link,
+    ...(facts ? { facts } : {}),
+    ...(settingsUrl ? { settingsUrl } : {}),
+  });
   return { subject: `${subject} – ${BRAND}`, text, html };
 }
 
 const renderers: Record<TemplateName, (payload: unknown) => RenderedEmail> = {
+  'bid.outbid': (payload) => {
+    const p = templates['bid.outbid'].parse(payload);
+    const m = message(
+      'Preglasovani ste',
+      [`nekdo je ponudil več za ${p.lotTitle}.`],
+      { label: 'Ponudi znova', url: p.url },
+      [
+        ['Najvišja ponudba', p.highest],
+        ['Vaša ponudba', p.yours],
+        ['Do konca', p.timeLeft],
+      ],
+      p.settingsUrl,
+    );
+    return { ...m, subject: `Preglasovani ste – ${p.lotTitle}` };
+  },
+  'auction.ending_soon': (payload) => {
+    const p = templates['auction.ending_soon'].parse(payload);
+    const m = message(
+      'Dražba se kmalu konča',
+      [`dražba ${p.lotTitle} se konča čez manj kot eno uro.`],
+      { label: 'Odpri dražbo', url: p.url },
+      [
+        ['Trenutna cena', p.price],
+        ['Konec', p.endsAt],
+      ],
+      p.settingsUrl,
+    );
+    return { ...m, subject: `Dražba se kmalu konča – ${p.lotTitle}` };
+  },
+  'auction.new': (payload) => {
+    const p = templates['auction.new'].parse(payload);
+    const m = message(
+      'Nova dražba',
+      [`v kategoriji »${p.category}« je objavljena nova dražba: ${p.lotTitle}.`],
+      { label: 'Odpri dražbo', url: p.url },
+      [
+        ['Izklicna cena', p.startingPrice],
+        ['Začetek', p.startsAt],
+        ['Rok za prijavo', p.registrationDeadline],
+      ],
+      p.settingsUrl,
+    );
+    return { ...m, subject: `Nova dražba – ${p.lotTitle}` };
+  },
   'auth.otp': (payload) => renderOtp(templates['auth.otp'].parse(payload)),
   'registration.received': (payload) => {
     const p = templates['registration.received'].parse(payload);

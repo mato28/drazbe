@@ -6,6 +6,7 @@ import { cookies } from 'next/headers';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { AccountFrame } from '@/components/bidder/account-frame';
+import { NotificationSettings } from '@/components/bidder/notification-settings';
 import { ProfileForm } from '@/components/bidder/profile-form';
 import { DocumentManager } from '@/components/documents/document-manager';
 import { Alert } from '@/components/ui/alert';
@@ -18,16 +19,21 @@ import { requireArea } from '@/server/session';
 export const metadata: Metadata = { title: 'Profil' };
 
 function Section({
+  id,
   title,
   action,
   children,
 }: {
+  id?: string;
   title: string;
   action?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-3xl border border-border bg-card px-[22px] pt-2 pb-3.5">
+    <section
+      id={id}
+      className="scroll-mt-24 rounded-3xl border border-border bg-card px-[22px] pt-2 pb-3.5"
+    >
       <div className="flex items-center justify-between pt-3.5 pb-1.5">
         <h2 className="text-lg font-bold tracking-[-0.3px]">{title}</h2>
         {action}
@@ -71,9 +77,11 @@ export default async function BidderProfilePage({
   searchParams: Promise<{ uredi?: string }>;
 }) {
   const user = await requireArea('bidder', '/drazitelj/profil');
-  const [{ uredi }, o] = await Promise.all([
+  const actor = { userId: user.id, role: user.role };
+  const [{ uredi }, o, prefs] = await Promise.all([
     searchParams,
-    bidderService.getOnboarding(serviceContext(), { userId: user.id, role: user.role }),
+    bidderService.getOnboarding(serviceContext(), actor),
+    bidderService.getNotificationPreferences(serviceContext(), actor),
   ]);
   const p = o.profile;
   const locked = p?.status === 'VERIFIED';
@@ -179,6 +187,10 @@ export default async function BidderProfilePage({
             </p>
           )}
         </div>
+      </Section>
+
+      <Section id="obvestila" title="Obvestila">
+        <NotificationSettings initial={prefs} disabled={!p} />
       </Section>
     </AccountFrame>
   );

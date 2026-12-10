@@ -3,6 +3,7 @@ import { type AuctionInput } from '@domik/shared';
 import { auditSnapshot } from '../audit';
 import { type Actor, type ServiceContext } from '../context';
 import { DomainError, hasErrors, validationError } from '../errors';
+import { notifyNewAuction } from '../notifications/bidder-alerts';
 import { settleAuction } from '../post-auction/settlement';
 import { requireOwnAuction, requireOwnLot, requireTrustee } from '../trustee/access';
 import {
@@ -212,6 +213,7 @@ export async function publishAuction(
       after: { status: row.status, publishedAt: now.toISOString() },
       at: now,
     });
+    await notifyNewAuction(tx, ctx.appUrl, row, lot);
     return row;
   });
 }
@@ -249,8 +251,7 @@ async function close(
     });
     // Paid deposits become refundable; registered bidders are told. A draft that was never
     // published has no bidders, no deposits and no report.
-    const settled =
-      row.publishedAt === null ? row : await settleAuction(tx, row, now, ctx.appUrl);
+    const settled = row.publishedAt === null ? row : await settleAuction(tx, row, now, ctx.appUrl);
     // Live viewers (SSE) see the stop immediately; the worker clock ignores closed auctions.
     await tx.auctionEvents.publish({ auctionId, type: 'status' });
     return settled;

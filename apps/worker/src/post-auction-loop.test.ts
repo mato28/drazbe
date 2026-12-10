@@ -33,6 +33,6 @@ describe('post-auction loop', () => {
     });
     await stop();
     expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('auction a: report failed'));
-    expect(logger.info).toHaveBeenCalledWith('sale reminders queued: 2');
+    expect(logger.info).toHaveBeenCalledWith('reminders queued: 2');
   });
 });

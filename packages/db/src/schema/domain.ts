@@ -205,6 +205,15 @@ export const bidderProfiles = pgTable(
     rejectionReason: text(),
     verifiedBy: uuid().references(() => users.id, { onDelete: 'set null' }),
     verifiedAt: tstz(),
+    /** Email when another bidder outbids them. */
+    notifyOutbid: boolean().notNull().default(true),
+    /** Email one hour before an auction they are approved for ends. */
+    notifyEndingSoon: boolean().notNull().default(true),
+    /** Email when an auction is published in one of these categories (empty = none). */
+    notifyCategories: lotType()
+      .array()
+      .notNull()
+      .default(sql`'{}'::lot_type[]`),
     ...timestamps,
   },
   (t) => [

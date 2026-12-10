@@ -1,11 +1,12 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { one } from './_util';
 import { type Executor } from '../client';
-import { bidderProfiles } from '../schema';
+import { bidderProfiles, users } from '../schema';
 
 export type BidderProfileRow = typeof bidderProfiles.$inferSelect;
 export type NewBidderProfile = typeof bidderProfiles.$inferInsert;
 export type VerificationStatus = BidderProfileRow['status'];
+export type LotType = BidderProfileRow['notifyCategories'][number];
 export type BidderProfilePatch = Partial<
   Omit<NewBidderProfile, 'id' | 'userId' | 'createdAt' | 'updatedAt'>
 >;
@@ -28,6 +29,14 @@ export function bidderProfilesRepository(db: Executor) {
         .where(eq(bidderProfiles.id, id))
         .returning();
       return row;
+    },
+    /** Bidders who asked to hear about new auctions of this category, with their email. */
+    async listSubscribersOfCategory(type: LotType) {
+      return db
+        .select({ profileId: bidderProfiles.id, email: users.email })
+        .from(bidderProfiles)
+        .innerJoin(users, eq(bidderProfiles.userId, users.id))
+        .where(sql`${type}::lot_type = ANY(${bidderProfiles.notifyCategories})`);
     },
     async setStatus(
       id: string,

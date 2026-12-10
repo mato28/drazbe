@@ -1,5 +1,9 @@
 import type { BidderProfileRow, DocumentRow, Repositories } from '@domik/db';
-import { type BidderDocumentKind, type BidderProfileInput } from '@domik/shared';
+import {
+  type BidderDocumentKind,
+  type BidderProfileInput,
+  type NotificationPreferences,
+} from '@domik/shared';
 import { auditSnapshot } from '../audit';
 import { type Actor, type ServiceContext } from '../context';
 import { removeDocument, storeDocument } from '../documents/service';
@@ -187,4 +191,52 @@ export async function deleteDocument(
   if (doc?.ownerType !== 'BIDDER_PROFILE' || doc.ownerId !== profile.id) throw notFound('Dokument');
   if (profile.status === 'VERIFIED') throw LOCKED;
   await removeDocument(ctx, actor, doc);
+}
+
+// ---------------------------------------------------------------------------
+// Email preferences (profile → Obvestila)
+// ---------------------------------------------------------------------------
+
+export const preferencesOf = (p: BidderProfileRow): NotificationPreferences => ({
+  outbid: p.notifyOutbid,
+  endingSoon: p.notifyEndingSoon,
+  categories: p.notifyCategories,
+});
+
+/** The bidder's email preferences; defaults until a profile exists. */
+export async function getNotificationPreferences(
+  ctx: ServiceContext,
+  actor: Actor,
+): Promise<NotificationPreferences> {
+  requireBidderRole(actor);
+  const profile = await ctx.uow.repos.bidderProfiles.findByUserId(actor.userId);
+  return profile ? preferencesOf(profile) : { outbid: true, endingSoon: true, categories: [] };
+}
+
+export async function saveNotificationPreferences(
+  ctx: ServiceContext,
+  actor: Actor,
+  input: NotificationPreferences,
+): Promise<NotificationPreferences> {
+  requireBidderRole(actor);
+  return ctx.uow.transaction(async (repos) => {
+    const profile = await repos.bidderProfiles.findByUserId(actor.userId);
+    if (!profile) throw new DomainError('CONFLICT', 'Najprej izpolnite podatke dražitelja.');
+    const row = await repos.bidderProfiles.update(profile.id, {
+      notifyOutbid: input.outbid,
+      notifyEndingSoon: input.endingSoon,
+      notifyCategories: [...new Set(input.categories)],
+    });
+    if (!row) throw notFound('Profil dražitelja');
+    await repos.auditLog.append({
+      actorId: actor.userId,
+      entity: 'bidder_profile',
+      entityId: profile.id,
+      action: 'bidder_profile.notifications_updated',
+      before: preferencesOf(profile),
+      after: preferencesOf(row),
+      at: ctx.clock.now(),
+    });
+    return preferencesOf(row);
+  });
 }

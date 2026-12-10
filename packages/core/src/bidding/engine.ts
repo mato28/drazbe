@@ -15,6 +15,7 @@ import {
   type RequestMeta,
   withAttemptLog,
 } from './attempts';
+import { notifyOutbid } from '../notifications/bidder-alerts';
 import { assertEligible } from './eligibility';
 import { bidHash, genesisHash } from './hash';
 import {
@@ -260,6 +261,17 @@ export function placeBid(
         meta,
         receivedAt,
       });
+      if (auction.leadingRegistrationId && auction.currentPriceCents !== null) {
+        await notifyOutbid(
+          tx,
+          ctx.appUrl,
+          auction.leadingRegistrationId,
+          bid,
+          auction.currentPriceCents,
+          after,
+          now,
+        );
+      }
       return {
         bid,
         duplicate: false,

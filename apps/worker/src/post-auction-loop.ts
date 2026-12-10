@@ -40,7 +40,7 @@ export async function startPostAuctionLoop(
         }
       }
       const queued = await opts.jobs.sendReminders();
-      if (queued > 0) opts.logger.info(`sale reminders queued: ${String(queued)}`);
+      if (queued > 0) opts.logger.info(`reminders queued: ${String(queued)}`);
     } catch (e) {
       opts.logger.error(`post-auction jobs: ${e instanceof Error ? e.message : String(e)}`);
     }

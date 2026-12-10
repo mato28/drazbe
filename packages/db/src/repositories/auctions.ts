@@ -1,4 +1,16 @@
-import { and, asc, desc, eq, getTableColumns, inArray, isNotNull, lte, notExists, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getTableColumns,
+  inArray,
+  isNotNull,
+  lte,
+  notExists,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { one } from './_util';
 import { type Executor } from '../client';
 import { auctions, documents, insolvencyCases, lots } from '../schema';
@@ -55,6 +67,16 @@ export function auctionsRepository(db: Executor) {
     async update(id: string, patch: AuctionPatch): Promise<AuctionRow | undefined> {
       const [row] = await db.update(auctions).set(patch).where(eq(auctions.id, id)).returning();
       return row;
+    },
+    /** Running auctions whose clock ends at or before `until`, with the lot's title. */
+    async listLiveEndingBy(until: Date) {
+      return db
+        .select({ auction: auctions, lotTitle: lots.title })
+        .from(auctions)
+        .innerJoin(lots, eq(auctions.lotId, lots.id))
+        .where(
+          and(eq(auctions.status, 'LIVE'), isNotNull(auctions.endsAt), lte(auctions.endsAt, until)),
+        );
     },
     async listByStatus(statuses: AuctionStatus[]): Promise<AuctionRow[]> {
       return db.query.auctions.findMany({

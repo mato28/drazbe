@@ -9,6 +9,7 @@ import {
 import {
   auctionClock,
   generateAuctionReports,
+  runEndingSoonReminders,
   runSaleReminders,
   systemClock,
   timestampPendingBids,
@@ -87,7 +88,9 @@ const stopPostAuction = await startPostAuctionLoop({
   jobs: {
     listAuctionsNeedingReport: () => auctionsRepository(dbHandle.db).listIdsNeedingReport(),
     generateReports: (auctionId) => generateAuctionReports(reportCtx, auctionId),
-    sendReminders: () => runSaleReminders(clockCtx),
+    // Sale deadlines and "1 uro pred koncem dražbe".
+    sendReminders: async () =>
+      (await runSaleReminders(clockCtx)) + (await runEndingSoonReminders(clockCtx)),
   },
   intervalMs: config.WORKER_POST_AUCTION_INTERVAL_MS,
   logger,

@@ -6,6 +6,7 @@ export * from './clock';
 export * from './context';
 export * from './errors';
 export * from './notifications/outbox-processor';
+export { runEndingSoonReminders, timeLeftLabel } from './notifications/bidder-alerts';
 export * from './notifications/templates';
 export * from './validation/iban';
 export * from './validation/tax-id';
