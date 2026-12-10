@@ -205,6 +205,8 @@ export const bidderProfiles = pgTable(
     rejectionReason: text(),
     verifiedBy: uuid().references(() => users.id, { onDelete: 'set null' }),
     verifiedAt: tstz(),
+    /** Default account for deposit refunds; copied to each registration (Profil → Vračilo varščin). */
+    refundIban: text(),
     /** Email when another bidder outbids them. */
     notifyOutbid: boolean().notNull().default(true),
     /** Email one hour before an auction they are approved for ends. */

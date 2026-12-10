@@ -8,6 +8,7 @@ import { auditSnapshot } from '../audit';
 import { type Actor, type ServiceContext } from '../context';
 import { removeDocument, storeDocument } from '../documents/service';
 import { DomainError, type FieldErrors, hasErrors, notFound, validationError } from '../errors';
+import { IBAN_EDITABLE, parseIban } from '../post-auction/refunds';
 import { normalizePhone } from '../validation/phone';
 import { isValidSlovenianTaxId, normalizeTaxId } from '../validation/tax-id';
 
@@ -238,5 +239,52 @@ export async function saveNotificationPreferences(
       at: ctx.clock.now(),
     });
     return preferencesOf(row);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Refund account (profile → Vračilo varščin)
+// ---------------------------------------------------------------------------
+
+/**
+ * Saves the bidder's default refund IBAN and fills it in on their registrations that have no
+ * refund account yet and whose deposit is not in a refund order. An account entered for one
+ * auction is kept.
+ */
+export async function saveRefundIban(
+  ctx: ServiceContext,
+  actor: Actor,
+  input: string,
+): Promise<BidderProfileRow> {
+  requireBidderRole(actor);
+  const iban = parseIban(input);
+  return ctx.uow.transaction(async (repos) => {
+    const profile = await requireOwnProfile(repos, actor);
+    const row = await repos.bidderProfiles.update(profile.id, { refundIban: iban });
+    if (!row) throw notFound('Profil dražitelja');
+    const now = ctx.clock.now();
+    await repos.auditLog.append({
+      actorId: actor.userId,
+      entity: 'bidder_profile',
+      entityId: profile.id,
+      action: 'bidder_profile.refund_iban_set',
+      before: { refundIban: profile.refundIban },
+      after: { refundIban: iban },
+      at: now,
+    });
+    for (const { registration: r } of await repos.auctionRegistrations.listByBidder(profile.id)) {
+      if (r.refundIban || r.refundOrderDocId || !IBAN_EDITABLE.includes(r.depositStatus)) continue;
+      await repos.auctionRegistrations.update(r.id, { refundIban: iban });
+      await repos.auditLog.append({
+        actorId: actor.userId,
+        entity: 'auction_registration',
+        entityId: r.id,
+        action: 'deposit.refund_iban_set',
+        before: { refundIban: null },
+        after: { refundIban: iban, from: 'profile' },
+        at: now,
+      });
+    }
+    return row;
   });
 }

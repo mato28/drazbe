@@ -1,0 +1,1 @@
+ALTER TABLE "bidder_profiles" ADD COLUMN "refund_iban" text;

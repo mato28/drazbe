@@ -85,6 +85,13 @@
       "when": 1796899190224,
       "tag": "0011_bidder_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796899637881,
+      "tag": "0012_bidder_refund_iban",
+      "breakpoints": true
     }
   ]
 }

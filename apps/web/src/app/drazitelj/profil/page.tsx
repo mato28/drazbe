@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import { AccountFrame } from '@/components/bidder/account-frame';
 import { NotificationSettings } from '@/components/bidder/notification-settings';
 import { ProfileForm } from '@/components/bidder/profile-form';
+import { RefundAccountForm } from '@/components/bidder/refund-account-form';
 import { DocumentManager } from '@/components/documents/document-manager';
 import { Alert } from '@/components/ui/alert';
 import { parseSignupBidderType, SIGNUP_BIDDER_TYPE_COOKIE } from '@/lib/signup-intent';
@@ -52,6 +53,9 @@ function Row({ label, value }: { label: string; value: string | null }) {
   );
 }
 
+/** "SI56 0201 0001 2345 678": groups of four, as on a bank card. */
+const formatIban = (iban: string): string => iban.replace(/(.{4})(?=.)/g, '$1 ');
+
 /** "+386 •• ••• 123": only the last three digits are shown. */
 function maskPhone(phone: string | null): string | null {
   if (!phone) return null;
@@ -74,11 +78,11 @@ const STATUS = {
 export default async function BidderProfilePage({
   searchParams,
 }: {
-  searchParams: Promise<{ uredi?: string }>;
+  searchParams: Promise<{ uredi?: string; racun?: string }>;
 }) {
   const user = await requireArea('bidder', '/drazitelj/profil');
   const actor = { userId: user.id, role: user.role };
-  const [{ uredi }, o, prefs] = await Promise.all([
+  const [{ uredi, racun }, o, prefs] = await Promise.all([
     searchParams,
     bidderService.getOnboarding(serviceContext(), actor),
     bidderService.getNotificationPreferences(serviceContext(), actor),
@@ -156,6 +160,36 @@ export default async function BidderProfilePage({
           </>
         )}
       </Section>
+
+      {p && (
+        <Section
+          id="vracilo"
+          title="Vračilo varščin"
+          action={
+            p.refundIban &&
+            racun === undefined && (
+              <Link
+                href="/drazitelj/profil?racun#vracilo"
+                className="text-sm font-semibold text-link"
+              >
+                Uredi
+              </Link>
+            )
+          }
+        >
+          {!p.refundIban || racun !== undefined ? (
+            <RefundAccountForm
+              current={p.refundIban}
+              cancelHref={p.refundIban ? '/drazitelj/profil#vracilo' : null}
+            />
+          ) : (
+            <>
+              <Row label="IBAN" value={formatIban(p.refundIban)} />
+              <Row label="Imetnik" value={company ? p.companyName : p.fullName} />
+            </>
+          )}
+        </Section>
+      )}
 
       <Section title="Dokumenti">
         <div className="grid gap-4 pt-2 pb-2">

@@ -9,13 +9,13 @@ import { isValidIban, normalizeIban } from '../validation/iban';
 import { bidderAuctionUrl } from './settlement';
 
 /** Deposit states in which the refund account can still be changed. */
-const IBAN_EDITABLE: AuctionRegistrationRow['depositStatus'][] = [
+export const IBAN_EDITABLE: AuctionRegistrationRow['depositStatus'][] = [
   'PENDING',
   'PAID',
   'REFUND_PENDING',
 ];
 
-function parseIban(input: string): string {
+export function parseIban(input: string): string {
   const iban = normalizeIban(input);
   if (!isValidIban(iban)) throw validationError({ iban: 'IBAN ni veljaven.' });
   return iban;

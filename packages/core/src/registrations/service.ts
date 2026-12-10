@@ -103,6 +103,7 @@ export async function registerForAuction(
       seq,
       pseudonym: pseudonymFor(seq),
       paymentReference: buildDepositReference(auction.number, seq),
+      refundIban: profile.refundIban,
     });
     await repos.auditLog.append({
       actorId: actor.userId,
