@@ -179,6 +179,95 @@ export async function seed(url: string): Promise<'seeded' | 'skipped'> {
         courtApprovalRef: 'St 1234/2026, sklep o soglasju k prodaji',
       });
 
+      // Movables: one published auction per category, for the category filters.
+      const movables = [
+        {
+          lot: {
+            type: 'VEHICLE' as const,
+            municipality: 'Celje',
+            title: 'Tovorno vozilo MAN TGX 18.500, letnik 2019',
+            description:
+              'Vlačilec z ležiščem, redno servisiran, z veljavno registracijo do prodaje. Ogled po dogovoru.',
+            manufacturer: 'MAN',
+            model: 'TGX 18.500',
+            manufactureYear: 2019,
+            mileageKm: 412_000,
+            vin: 'WMA06XZZ1KM123456',
+            firstRegistration: '2019-04-02',
+            storageLocation: 'Parkirišče dolžnika, Celje',
+            appraisalValueCents: 4_200_000n,
+          },
+          daysAhead: 14,
+          startingPriceCents: 4_200_000n,
+        },
+        {
+          lot: {
+            type: 'EQUIPMENT' as const,
+            municipality: 'Kranj',
+            title: 'CNC stružnica DMG Mori CTX 310',
+            description: 'Stružnica s krmiljem in priborom, v delujočem stanju.',
+            manufacturer: 'DMG Mori',
+            model: 'CTX 310',
+            manufactureYear: 2016,
+            serialNumber: 'CTX-310-04471',
+            quantity: '1',
+            unit: 'kos',
+            storageLocation: 'Proizvodna hala, Kranj',
+            appraisalValueCents: 6_800_000n,
+          },
+          daysAhead: 17,
+          startingPriceCents: 6_800_000n,
+          descending: { priceDecrementCents: 400_000n, floorPriceCents: 4_400_000n },
+        },
+        {
+          lot: {
+            type: 'INVENTORY' as const,
+            municipality: 'Maribor',
+            title: 'Zaloga keramičnih ploščic, 120 palet',
+            description: 'Talne in stenske ploščice različnih dimenzij, prodaja v enem kosu.',
+            quantity: '120',
+            unit: 'paleta',
+            storageLocation: 'Skladišče Tezno, Maribor',
+            appraisalValueCents: 1_500_000n,
+          },
+          daysAhead: 24,
+          startingPriceCents: 1_500_000n,
+        },
+        {
+          lot: {
+            type: 'OTHER' as const,
+            municipality: 'Ljubljana',
+            title: 'Blagovna znamka in spletna domena',
+            description:
+              'Registrirana blagovna znamka dolžnika z domeno in profili na družbenih omrežjih.',
+            appraisalValueCents: 800_000n,
+          },
+          daysAhead: 28,
+          startingPriceCents: 800_000n,
+        },
+      ];
+      for (const m of movables) {
+        const lot = await repos.lots.create({ caseId: insolvencyCase.id, ...m.lot });
+        const startsAt = atHour(m.daysAhead);
+        await repos.auctions.create({
+          lotId: lot.id,
+          status: 'PUBLISHED',
+          startingPriceCents: m.startingPriceCents,
+          ...(m.descending
+            ? { type: 'DESCENDING' as const, ...m.descending, stepDurationSec: 120 }
+            : {
+                type: 'ASCENDING' as const,
+                bidIncrementCents: m.startingPriceCents / 50n,
+                endsAt: new Date(startsAt.getTime() + 3600 * 1000),
+              }),
+          startsAt,
+          registrationDeadline: new Date(startsAt.getTime() - 4 * day),
+          depositCents: m.startingPriceCents / 10n,
+          publishedAt: now,
+          courtApprovalRef: 'St 1234/2026, sklep o soglasju k prodaji',
+        });
+      }
+
       await repos.bidderProfiles.create({
         userId: bidder1User.id,
         type: 'PERSON',

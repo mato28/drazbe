@@ -33,10 +33,14 @@ describe('seed', () => {
     const cases = await repos.insolvencyCases.listByTrustee(trustee!.id);
     expect(cases).toHaveLength(1);
     const lots = await repos.lots.listByCase(cases[0]!.id);
-    expect(lots).toHaveLength(3);
+    expect(lots).toHaveLength(7);
+    expect(new Set(lots.map((l) => l.type))).toEqual(
+      new Set(['REAL_ESTATE', 'VEHICLE', 'EQUIPMENT', 'INVENTORY', 'OTHER']),
+    );
     expect(lots[0]?.appraisalValueCents).toBe(18_500_000n);
     const auctions = await repos.auctions.listByTrustee(trustee!.id);
-    expect(auctions.map((a) => a.status)).toEqual(['PUBLISHED', 'PUBLISHED']);
+    expect(auctions).toHaveLength(6);
+    expect(auctions.every((a) => a.status === 'PUBLISHED')).toBe(true);
 
     for (const u of [SEED_USERS.bidderPerson, SEED_USERS.bidderCompany]) {
       const user = await repos.users.findByEmail(u.email);
