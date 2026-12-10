@@ -24,7 +24,8 @@ export async function startTimestampLoop(opts: TimestampLoopOptions): Promise<()
   const pass = async (): Promise<void> => {
     try {
       const { stamped, error } = await opts.pass();
-      if (stamped > 0) opts.logger.info(`bids time-stamped: ${String(stamped)}`);
+      if (stamped > 0)
+        opts.logger.info(`time-stamps added (bids, attempt seals): ${String(stamped)}`);
       if (error) opts.logger.error(`time-stamping: ${error}`);
       else if (stamped >= opts.batchSize) state.again = true;
     } catch (e) {

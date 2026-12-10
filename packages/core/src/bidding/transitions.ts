@@ -1,4 +1,5 @@
 import type { AuctionPatch, AuctionRow, Repositories } from '@domik/db';
+import { freezeRulesPatch } from '../auctions/frozen-rules';
 import { DomainError } from '../errors';
 import { settleAuction } from '../post-auction/settlement';
 import { descendingStepAt, eligiblePreemptionHolders, type DescendingStep } from './rules';
@@ -39,19 +40,30 @@ export function closeRegistration(tx: Repositories, a: AuctionRow, now: Date) {
 
 /** Goes LIVE. DESCENDING starts at the price level due at `now` (normally the starting price). */
 export function startAuction(tx: Repositories, a: AuctionRow, now: Date) {
+  // The rules in force are frozen now; every bid hash commits to them (court evidence).
+  const frozen = freezeRulesPatch(a);
+  const rulesHash = frozen.rulesHash ?? a.rulesHash;
   if (a.type === 'DESCENDING') {
     const s = descendingStepAt(a, now);
     return update(
       tx,
       a,
-      { status: 'LIVE', currentPriceCents: s.priceCents, currentStep: s.step },
+      { status: 'LIVE', currentPriceCents: s.priceCents, currentStep: s.step, ...frozen },
       'auction.started',
       null,
       now,
-      { currentPriceCents: s.priceCents.toString(), currentStep: s.step },
+      { currentPriceCents: s.priceCents.toString(), currentStep: s.step, rulesHash },
     );
   }
-  return update(tx, a, { status: 'LIVE', currentPriceCents: null }, 'auction.started', null, now);
+  return update(
+    tx,
+    a,
+    { status: 'LIVE', currentPriceCents: null, ...frozen },
+    'auction.started',
+    null,
+    now,
+    { rulesHash },
+  );
 }
 
 /** Moves a DESCENDING auction to the price level `s` (executed on server time). */

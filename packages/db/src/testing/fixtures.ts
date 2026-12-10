@@ -115,5 +115,19 @@ export function chainedBid(
     amountCents,
     prevHash,
     hash: sha256Hex(`${prevHash}|${auctionId}|Dražitelj 1|${amountCents}|${seq}`),
+    hashVersion: 2,
+  };
+}
+
+/** Chain link for the next attempt (test-only hash; the real format lives in core). */
+export function attemptLink(auctionId: string) {
+  return (head: { seq: number; hash: string } | null) => {
+    const prevHash = head?.hash ?? sha256Hex(`bid_attempts:${auctionId}`);
+    const seq = (head?.seq ?? 0) + 1;
+    return {
+      seq,
+      prevHash,
+      hash: sha256Hex(`${prevHash}|${String(seq)}|${String(Math.random())}`),
+    };
   };
 }

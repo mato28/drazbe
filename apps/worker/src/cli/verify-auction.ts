@@ -4,13 +4,14 @@
  *
  *   pnpm verify-auction <auctionId> [--export <dir>]
  *
- * --export writes an evidence package (hashed text + RFC 3161 token per bid, TSA roots,
- * README) that an expert can check with plain OpenSSL.
+ * --export writes an evidence package (frozen rules, hashed text + RFC 3161 token per bid,
+ * the attempt chain and its seals, TSA roots, preveri.py, README) that an expert can check with
+ * plain OpenSSL and Python (docs/evidence-format.md).
  *
  * Exit code 0 = intact, 1 = tampering / inconsistency found, 2 = usage error / not found.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { exportBidEvidence, verifyAuction } from '@domik/core';
 import { createDb, createUnitOfWork } from '@domik/db';
 import { loadTimestampTrust } from '../timestamping';
@@ -51,6 +52,13 @@ try {
     console.log(`Bids:             ${String(result.bidCount)}`);
     console.log(`Head hash:        ${result.headHash}`);
     console.log(`Price consistent: ${result.priceConsistent ? 'yes' : 'NO'}`);
+    console.log(
+      `Frozen rules:     ${result.rulesHash ?? 'none (started before rule freezing)'}${result.rulesChecked ? ', every bid follows them' : ''}`,
+    );
+    const at = result.attempts;
+    console.log(
+      `Attempts:         ${String(at.count)} chained${at.unchained ? ` (+${String(at.unchained)} older, unchained)` : ''}, sealed up to ${String(at.sealedUpTo)}${at.lastSealAt ? ` at ${at.lastSealAt.toISOString()}` : ''}`,
+    );
     const count = (s: string) => result.timestamps.filter((t) => t.status === s).length;
     console.log(
       `Time-stamps:      ${String(count('VALID'))} valid, ${String(count('PENDING'))} missing, ${String(count('INVALID'))} invalid`,
@@ -66,7 +74,10 @@ try {
     if (exportDir) {
       const files = (await exportBidEvidence(ctx, auctionId, ctx.timestampTrust)) ?? [];
       mkdirSync(exportDir, { recursive: true });
-      for (const f of files) writeFileSync(join(exportDir, f.name), f.bytes);
+      for (const f of files) {
+        mkdirSync(dirname(join(exportDir, f.name)), { recursive: true });
+        writeFileSync(join(exportDir, f.name), f.bytes);
+      }
       console.log(`Evidence:         ${String(files.length)} files in ${exportDir}`);
     }
   }

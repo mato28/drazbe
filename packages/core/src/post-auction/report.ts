@@ -73,6 +73,22 @@ function tsaCell(t: BidTimestampCheck | undefined): string {
   return formatTimestamp(t.genTime);
 }
 
+/** One line on the chain of all bid attempts (accepted and refused) and its seals. */
+function attemptsSummary(a: AuctionVerification['attempts']): string {
+  if (a.count === 0 && a.unchained === 0) return 'Ni poskusov';
+  const parts = [
+    `${String(a.count)} poskusov v verigi${a.valid ? ', brez napak' : ', NAPAKA'}`,
+    a.count === 0
+      ? null
+      : a.sealedUpTo >= a.headSeq
+        ? `zapečateno s časovnim žigom do št. ${String(a.sealedUpTo)}${a.lastSealAt ? ` (${formatTimestamp(a.lastSealAt)})` : ''}`
+        : `zapečateno do št. ${String(a.sealedUpTo)} od ${String(a.headSeq)}`,
+    a.unchained > 0 ? `${String(a.unchained)} starejših poskusov izven verige` : null,
+    `končna vrednost ${a.headHash}`,
+  ];
+  return parts.filter((p): p is string => p !== null).join('; ');
+}
+
 /** Trusted time-stamps: who issued them, coverage, and how anyone can re-check them. */
 export function timestampSection(timestamps: BidTimestampCheck[]): DocumentSection {
   const valid = timestamps.filter((t) => t.status === 'VALID');
@@ -345,6 +361,13 @@ export function buildAuctionReport(d: AuctionReportData, withIdentities: boolean
             ? `Brez napak (${String(d.verification.bidCount)} ponudb), preverjeno ${formatTimestamp(d.generatedAt)}`
             : `NAPAKA: ${d.verification.problems.map((p) => `št. ${String(p.seq)}: ${p.problem}`).join('; ') || 'neskladje cene'}`,
         ],
+        [
+          'Pravila dražbe',
+          d.verification.rulesHash
+            ? `Zamrznjena ob začetku, SHA-256 ${d.verification.rulesHash}${d.verification.rulesChecked ? '; vse ponudbe ustrezajo pravilom' : ''}`
+            : 'Niso zamrznjena (dražba se je začela pred uvedbo zamrznitve)',
+        ],
+        ['Dnevnik poskusov', attemptsSummary(d.verification.attempts)],
       ],
     },
     {
@@ -445,7 +468,10 @@ export async function generateAuctionReports(
     ctx.timestampWaitSec && data.auction.closedAt
       ? data.auction.closedAt.getTime() + ctx.timestampWaitSec * 1000
       : 0;
-  const pending = data.verification.timestamps.some((t) => t.status === 'PENDING');
+  const { attempts } = data.verification;
+  const pending =
+    data.verification.timestamps.some((t) => t.status === 'PENDING') ||
+    attempts.sealedUpTo < attempts.headSeq;
   if (pending && ctx.clock.now().getTime() < waitUntil) return null; // retried by the worker
 
   const number = String(data.auction.number);

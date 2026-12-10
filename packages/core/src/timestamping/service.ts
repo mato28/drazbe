@@ -60,6 +60,38 @@ export async function timestampPendingBids(
 }
 
 /**
+ * Worker job: time-stamps the head of every auction's attempt chain that has new attempts
+ * since its last seal. One token covers all attempts up to the head (each links to the one
+ * before), so refused attempts — also those after the last bid — get trusted time evidence
+ * without a TSA request per attempt.
+ */
+export async function sealAttemptChains(
+  ctx: TimestampJobContext,
+  { limit = 50 }: { limit?: number } = {},
+): Promise<TimestampPass> {
+  const heads = await ctx.uow.repos.bidAttempts.listUnsealedHeads(limit);
+  let stamped = 0;
+  for (const head of heads) {
+    let result;
+    try {
+      result = await ctx.timestamps.stamp(Buffer.from(head.hash, 'hex'));
+    } catch (e) {
+      return { stamped, error: e instanceof Error ? e.message : String(e) };
+    }
+    if (!result) break; // time-stamping disabled
+    await ctx.uow.repos.bidAttempts.appendSeal({
+      auctionId: head.auctionId,
+      upToSeq: head.seq,
+      headHash: head.hash,
+      tsaToken: Buffer.from(result.token).toString('base64'),
+      sealedAt: ctx.clock.now(),
+    });
+    stamped++;
+  }
+  return { stamped, error: null };
+}
+
+/**
  * Server time may run ahead of the TSA by at most this much. More means the server clock
  * was wrong (or the time was forged); the bid then fails verification.
  */

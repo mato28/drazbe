@@ -86,6 +86,18 @@ export async function getAuctionOutcome(
       problems: [],
       priceConsistent: false,
       timestamps: [],
+      rulesHash: null,
+      rulesChecked: false,
+      attempts: {
+        valid: false,
+        count: 0,
+        unchained: 0,
+        headSeq: 0,
+        headHash: '',
+        sealedUpTo: 0,
+        lastSealAt: null,
+        problems: [],
+      },
     },
   };
 }

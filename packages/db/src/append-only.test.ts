@@ -1,8 +1,14 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { createDb, type DbHandle } from './client';
-import { auditLog, bidAttempts, bids } from './schema';
-import { chainedBid, createAuctionFixture, dbError, sha256Hex } from './testing/fixtures';
+import { auctions, auditLog, bidAttempts, bidAttemptSeals, bids } from './schema';
+import {
+  attemptLink,
+  chainedBid,
+  createAuctionFixture,
+  dbError,
+  sha256Hex,
+} from './testing/fixtures';
 
 let handle: DbHandle;
 
@@ -171,17 +177,20 @@ describe('audit_log table is append-only', () => {
 describe('bid_attempts table is append-only', () => {
   async function refusedAttempt() {
     const f = await createAuctionFixture(handle.db);
-    const attempt = await f.repos.bidAttempts.append({
-      auctionId: f.auction.id,
-      userId: f.bidder.userId,
-      registrationId: f.registration.id,
-      kind: 'BID',
-      amountCents: 1n,
-      outcome: 'REFUSED',
-      reasonCode: 'VALIDATION',
-      reason: 'too low',
-      receivedAt: new Date(),
-    });
+    const attempt = await f.repos.bidAttempts.appendChained(
+      {
+        auctionId: f.auction.id,
+        userId: f.bidder.userId,
+        registrationId: f.registration.id,
+        kind: 'BID',
+        amountCents: 1n,
+        outcome: 'REFUSED',
+        reasonCode: 'VALIDATION',
+        reason: 'too low',
+        receivedAt: new Date(),
+      },
+      attemptLink(f.auction.id),
+    );
     return { ...f, attempt };
   }
 
@@ -207,14 +216,124 @@ describe('bid_attempts table is append-only', () => {
     const f = await createAuctionFixture(handle.db);
     expect(
       await dbError(
-        f.repos.bidAttempts.append({
-          auctionId: f.auction.id,
-          userId: f.bidder.userId,
-          kind: 'BID',
-          outcome: 'ACCEPTED',
-          receivedAt: new Date(),
-        }),
+        f.repos.bidAttempts.appendChained(
+          {
+            auctionId: f.auction.id,
+            userId: f.bidder.userId,
+            kind: 'BID',
+            outcome: 'ACCEPTED',
+            receivedAt: new Date(),
+          },
+          attemptLink(f.auction.id),
+        ),
       ),
     ).toMatch(/bid_attempts_outcome_consistent/);
+  });
+});
+
+describe('bid_attempts chain', () => {
+  const refused = (f: Awaited<ReturnType<typeof createAuctionFixture>>) => ({
+    auctionId: f.auction.id,
+    userId: f.bidder.userId,
+    registrationId: f.registration.id,
+    kind: 'BID' as const,
+    amountCents: 1n,
+    outcome: 'REFUSED' as const,
+    reasonCode: 'VALIDATION',
+    reason: 'too low',
+    receivedAt: new Date(),
+  });
+
+  it('keeps concurrent attempts in one gapless chain', async () => {
+    const f = await createAuctionFixture(handle.db);
+    await Promise.all(
+      Array.from({ length: 12 }, () =>
+        f.repos.bidAttempts.appendChained(refused(f), attemptLink(f.auction.id)),
+      ),
+    );
+    const rows = (await f.repos.bidAttempts.listByAuction(f.auction.id)).sort(
+      (a, b) => (a.seq ?? 0) - (b.seq ?? 0),
+    );
+    expect(rows.map((r) => r.seq)).toEqual(Array.from({ length: 12 }, (_, i) => i + 1));
+    rows.slice(1).forEach((r, i) => {
+      expect(r.prevHash).toBe(rows[i]?.hash);
+    });
+  });
+
+  it('rejects an unchained attempt, a gap and a forged prev_hash', async () => {
+    const f = await createAuctionFixture(handle.db);
+    const genesis = sha256Hex(`bid_attempts:${f.auction.id}`);
+    expect(await dbError(handle.db.insert(bidAttempts).values(refused(f)))).toMatch(
+      /must be chained/,
+    );
+    expect(
+      await dbError(
+        f.repos.bidAttempts.appendChained(refused(f), () => ({
+          seq: 2,
+          prevHash: genesis,
+          hash: sha256Hex('x'),
+        })),
+      ),
+    ).toMatch(/expected seq 1, got 2/);
+    expect(
+      await dbError(
+        f.repos.bidAttempts.appendChained(refused(f), () => ({
+          seq: 1,
+          prevHash: sha256Hex('forged'),
+          hash: sha256Hex('y'),
+        })),
+      ),
+    ).toMatch(/prev_hash does not match/);
+  });
+
+  it('seals must name the real head hash and cannot be changed', async () => {
+    const f = await createAuctionFixture(handle.db);
+    const a = await f.repos.bidAttempts.appendChained(refused(f), attemptLink(f.auction.id));
+    const seal = {
+      auctionId: f.auction.id,
+      upToSeq: 1,
+      tsaToken: 'dG9rZW4=',
+      sealedAt: new Date(),
+    };
+    expect(
+      await dbError(f.repos.bidAttempts.appendSeal({ ...seal, headHash: sha256Hex('other') })),
+    ).toMatch(/does not match attempt 1/);
+    expect(await f.repos.bidAttempts.listUnsealedHeads(1000)).toContainEqual({
+      auctionId: f.auction.id,
+      seq: 1,
+      hash: a.hash,
+    });
+    const row = await f.repos.bidAttempts.appendSeal({ ...seal, headHash: a.hash ?? '' });
+    expect(
+      (await f.repos.bidAttempts.listUnsealedHeads(1000)).some((h) => h.auctionId === f.auction.id),
+    ).toBe(false);
+    expect(
+      await dbError(handle.db.execute(sql`DELETE FROM ${bidAttemptSeals} WHERE id = ${row.id}`)),
+    ).toMatch(/append-only/);
+  });
+});
+
+describe('frozen auction rules', () => {
+  it('are set once as sha256(snapshot) and cannot change afterwards', async () => {
+    const f = await createAuctionFixture(handle.db);
+    const text = '{"v":1}';
+    expect(
+      await dbError(
+        f.repos.auctions.update(f.auction.id, { rulesSnapshot: text, rulesHash: sha256Hex('x') }),
+      ),
+    ).toMatch(/is not sha256\(rules_snapshot\)/);
+    await f.repos.auctions.update(f.auction.id, {
+      rulesSnapshot: text,
+      rulesHash: sha256Hex(text),
+    });
+    expect(
+      await dbError(
+        handle.db.execute(
+          sql`UPDATE ${auctions} SET rules_snapshot = '{"v":2}' WHERE id = ${f.auction.id}`,
+        ),
+      ),
+    ).toMatch(/cannot be changed/);
+    // Other columns stay editable.
+    expect(await f.repos.auctions.update(f.auction.id, { closedReason: 'x' })).toBeTruthy();
   });
 });

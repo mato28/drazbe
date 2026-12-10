@@ -282,6 +282,13 @@ export const auctions = pgTable(
     /** Reason given by the trustee when the auction was cancelled or stopped. */
     closedReason: text(),
     closedAt: tstz(),
+    /**
+     * The rules frozen when the auction starts: canonical JSON, kept as the exact text (not jsonb,
+     * which would reorder keys). Its sha256 is `rulesHash`, which every bid hash commits to.
+     * Immutable once set (DB trigger). See docs/evidence-format.md.
+     */
+    rulesSnapshot: text(),
+    rulesHash: char({ length: 64 }),
     ...timestamps,
   },
   (t) => [

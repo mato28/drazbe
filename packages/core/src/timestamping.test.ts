@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { advanceAuction } from './bidding/clock';
 import { placeBid } from './bidding/engine';
@@ -12,7 +12,7 @@ import { liveAuction, type LiveFixture } from './testing/bidding';
 import { ascendingInput, createHarness, type Harness } from './testing/harness';
 import { issueTestToken, TestTimestampProvider, testTsaTrust } from './testing/test-tsa';
 import { exportBidEvidence } from './timestamping/evidence';
-import { timestampPendingBids } from './timestamping/service';
+import { sealAttemptChains, timestampPendingBids } from './timestamping/service';
 
 let h: Harness;
 let tsa: TestTimestampProvider;
@@ -29,6 +29,7 @@ afterAll(async () => {
 const START = new Date('2030-01-10T09:00:00Z');
 const END = new Date('2030-01-10T10:00:00Z');
 const job = () => timestampPendingBids({ ...h.ctx, timestamps: tsa }, { limit: 500 });
+const seal = () => sealAttemptChains({ ...h.ctx, timestamps: tsa }, { limit: 500 });
 
 /** Two bids one minute apart, auction still running. */
 async function auctionWithBids(): Promise<LiveFixture> {
@@ -149,36 +150,98 @@ const hasOpenssl = (() => {
     return false;
   }
 })();
+const hasPython = (() => {
+  try {
+    execFileSync('python3', ['--version']);
+    return true;
+  } catch {
+    return false;
+  }
+})();
 
 describe('evidence export', () => {
-  it.runIf(hasOpenssl)('is verifiable with stock OpenSSL, bid by bid and as a chain', async () => {
+  it.runIf(hasOpenssl)('is verifiable with stock OpenSSL and the bundled checker', async () => {
     const f = await auctionWithBids();
+    // A refused attempt (too low) after the bids, then both chains are time-stamped.
+    await placeBid(h.ctx, f.bidders[0]!.actor, f.auction.id, {
+      amountCents: 1n,
+      idempotencyKey: randomUUID(),
+    }).catch(() => undefined);
     await job();
+    expect((await seal()).error).toBeNull();
+    const files = (await exportBidEvidence(h.ctx, f.auction.id, testTsaTrust()))!;
+    const dir = mkdtempSync(join(tmpdir(), 'domik-evidence-'));
+    const tsVerify = (data: string, token: string) =>
+      execFileSync('openssl', [
+        'ts',
+        '-verify',
+        '-data',
+        join(dir, data),
+        '-token_in',
+        '-in',
+        join(dir, token),
+        '-CAfile',
+        join(dir, 'tsa-roots.pem'),
+      ]).toString();
+    try {
+      for (const file of files) {
+        mkdirSync(dirname(join(dir, file.name)), { recursive: true });
+        writeFileSync(join(dir, file.name), file.bytes);
+      }
+      const bids = await bidsOf(f.auction.id);
+      for (const b of bids) {
+        const base = `bids/bid-000${String(b.seq)}`;
+        const text = readFileSync(join(dir, `${base}.txt`));
+        expect(createHash('sha256').update(text).digest('hex')).toBe(b.hash);
+        expect(tsVerify(`${base}.txt`, `${base}.tst`)).toContain('Verification: OK');
+      }
+      // Chain: bid 2 names the hash of bid 1; both commit to the frozen rules.
+      const second = JSON.parse(readFileSync(join(dir, 'bids/bid-0002.txt'), 'utf8')) as {
+        prevHash: string;
+        rulesHash: string;
+        kind: string;
+      };
+      expect(second).toMatchObject({ prevHash: bids[0]!.hash, kind: 'BID' });
+      const rules = readFileSync(join(dir, 'rules.json'));
+      expect(createHash('sha256').update(rules).digest('hex')).toBe(second.rulesHash);
+
+      // The seal covers the whole attempt chain, the refused attempt included.
+      expect(tsVerify('attempts/attempt-0003.json', 'attempts/seal-0003.tst')).toContain(
+        'Verification: OK',
+      );
+      expect(readFileSync(join(dir, 'attempts/attempt-0003.json'), 'utf8')).toContain('REFUSED');
+      if (hasPython) {
+        expect(execFileSync('python3', [join(dir, 'preveri.py'), dir]).toString()).toContain('OK');
+      }
+      expect(files.map((x) => x.name)).toContain('README.txt');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('marks a forged bid in the bundled checker', async () => {
+    if (!hasPython) return;
+    const f = await auctionWithBids();
     const files = (await exportBidEvidence(h.ctx, f.auction.id, testTsaTrust()))!;
     const dir = mkdtempSync(join(tmpdir(), 'domik-evidence-'));
     try {
-      for (const file of files) writeFileSync(join(dir, file.name), file.bytes);
-      const bids = await bidsOf(f.auction.id);
-      for (const b of bids) {
-        const base = join(dir, `bid-000${String(b.seq)}`);
-        const text = readFileSync(`${base}.txt`);
-        expect(createHash('sha256').update(text).digest('hex')).toBe(b.hash);
-        const out = execFileSync('openssl', [
-          'ts',
-          '-verify',
-          '-data',
-          `${base}.txt`,
-          '-token_in',
-          '-in',
-          `${base}.tst`,
-          '-CAfile',
-          join(dir, 'tsa-roots.pem'),
-        ]).toString();
-        expect(out).toContain('Verification: OK');
+      for (const file of files) {
+        mkdirSync(dirname(join(dir, file.name)), { recursive: true });
+        // Relabel bid 2 as an acceptance: the checker must notice.
+        const bytes =
+          file.name === 'bids/bid-0002.txt'
+            ? Buffer.from(Buffer.from(file.bytes).toString('utf8').replace('"BID"', '"ACCEPT"'))
+            : file.bytes;
+        writeFileSync(join(dir, file.name), bytes);
       }
-      // Chain: bid 2 starts with the hash of bid 1.
-      expect(readFileSync(join(dir, 'bid-0002.txt'), 'utf8').split('|')[0]).toBe(bids[0]!.hash);
-      expect(files.map((x) => x.name)).toContain('README.txt');
+      let out = '';
+      try {
+        execFileSync('python3', [join(dir, 'preveri.py'), dir]);
+      } catch (e) {
+        out = String((e as { stdout?: Buffer }).stdout ?? '');
+      }
+      expect(out).toContain('PROBLEMS');
+      expect(out).toContain('bid-0002.txt');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -199,6 +262,7 @@ describe('auction report and time-stamps', () => {
     expect(await generateAuctionReports(reportCtx(), f.auction.id)).toBeNull();
 
     await job();
+    await seal();
     const reports = await generateAuctionReports(reportCtx(), f.auction.id);
     expect(reports?.full.kind).toBe('AUCTION_REPORT');
     const content = JSON.stringify(h.pdf.rendered.at(-1));
@@ -207,6 +271,19 @@ describe('auction report and time-stamps', () => {
     expect(content).toContain('2 od 2');
     expect(content).toContain('Domik Test TSA');
     expect(content).toContain('Brez napak');
+  });
+
+  it('also waits for the seal of the attempt chain and reports rules and attempts', async () => {
+    const f = await ended();
+    await job();
+    expect(await generateAuctionReports(reportCtx(), f.auction.id)).toBeNull();
+    await seal();
+    expect(await generateAuctionReports(reportCtx(), f.auction.id)).not.toBeNull();
+    const content = JSON.stringify(h.pdf.rendered.at(-1));
+    expect(content).toContain('vse ponudbe ustrezajo pravilom');
+    expect(content).toContain(
+      '2 poskusov v verigi, brez napak; zapečateno s časovnim žigom do št. 2',
+    );
   });
 
   it('seals the report anyway once the wait is over, marking missing stamps', async () => {

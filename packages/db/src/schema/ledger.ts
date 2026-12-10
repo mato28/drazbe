@@ -12,6 +12,7 @@ import {
   unique,
   uuid,
   bigserial,
+  smallint,
 } from 'drizzle-orm/pg-core';
 import { cents, id, tstz } from './_common';
 import { users } from './auth';
@@ -42,6 +43,11 @@ export const bids = pgTable(
     tsaToken: text(),
     /** Client-generated key; a repeated submit with the same key returns the original bid. */
     idempotencyKey: uuid(),
+    /**
+     * Format of the hashed text: 1 = `prevHash|auctionId|pseudonym|amount|time|seq` (bids before
+     * 2026-12-10), 2 = canonical JSON incl. kind, registration and the frozen rules' hash.
+     */
+    hashVersion: smallint().notNull(),
   },
   (t) => [
     unique('bids_auction_seq_unique').on(t.auctionId, t.seq),
@@ -89,14 +95,45 @@ export const bidAttempts = pgTable(
     ipAddress: text(),
     userAgent: text(),
     idempotencyKey: uuid(),
+    /**
+     * Hash chain per auction, like bids (DB trigger enforces continuity). NULL only on attempts
+     * recorded before the chain existed (2026-12-10).
+     */
+    seq: integer(),
+    prevHash: char({ length: 64 }),
+    hash: char({ length: 64 }).unique(),
   },
   (t) => [
     index().on(t.auctionId, t.receivedAt),
+    unique('bid_attempts_auction_seq_unique').on(t.auctionId, t.seq),
     check(
       'bid_attempts_outcome_consistent',
       sql`(${t.outcome} = 'ACCEPTED') = (${t.bidId} IS NOT NULL)`,
     ),
   ],
+);
+
+/**
+ * Trusted time-stamps over the head of an auction's attempt chain. The worker seals each new
+ * head, so refused attempts (also those after the last bid) are covered by a TSA time-stamp.
+ * Insert-only (DB trigger).
+ */
+export const bidAttemptSeals = pgTable(
+  'bid_attempt_seals',
+  {
+    id: id(),
+    auctionId: uuid()
+      .notNull()
+      .references(() => auctions.id, { onDelete: 'restrict' }),
+    /** The chain is sealed up to and including this attempt. */
+    upToSeq: integer().notNull(),
+    /** Hash of attempt `upToSeq`; the time-stamp covers exactly these 32 bytes. */
+    headHash: char({ length: 64 }).notNull(),
+    /** RFC 3161 TimeStampToken (base64). */
+    tsaToken: text().notNull(),
+    sealedAt: tstz().notNull(),
+  },
+  (t) => [unique('bid_attempt_seals_auction_seq_unique').on(t.auctionId, t.upToSeq)],
 );
 
 export const auditLog = pgTable(

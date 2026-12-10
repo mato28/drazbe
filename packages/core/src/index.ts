@@ -116,6 +116,7 @@ export {
 } from './timestamping/provider';
 export {
   checkBidTimestamp,
+  sealAttemptChains,
   timestampPendingBids,
   type BidTimestampCheck,
   type TimestampPass,

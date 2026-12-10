@@ -1,6 +1,7 @@
-import type { AuctionRow, Repositories } from '@domik/db';
+import type { AuctionRow, NewBidAttempt, Repositories } from '@domik/db';
 import { BID_KIND_LABEL, type BidKind, formatCents } from '@domik/shared';
 import { type Actor, type ServiceContext } from '../context';
+import { attemptLink, attemptRecord } from './attempt-chain';
 import { DomainError } from '../errors';
 import { bidderAuctionUrl } from '../post-auction/settlement';
 import { formatTimestamp } from '../time-format';
@@ -29,6 +30,11 @@ export interface Refusal {
 
 const clip = (s: string | null, max: number) => (s === null ? null : s.slice(0, max));
 
+/** Appends an attempt as the next link of the auction's attempt chain. */
+function appendAttempt(repos: Repositories, data: NewBidAttempt) {
+  return repos.bidAttempts.appendChained(data, attemptLink(attemptRecord(data)));
+}
+
 /**
  * Records a refused attempt (outside the rolled-back bid transaction). Recording must never
  * change what the bidder is told, so a failure here is swallowed and the refusal still goes out.
@@ -49,7 +55,7 @@ export async function recordRefusedBidAttempt(
     const registration = profile
       ? await repos.auctionRegistrations.findByAuctionAndBidder(auctionId, profile.id)
       : undefined;
-    await repos.bidAttempts.append({
+    await appendAttempt(repos, {
       auctionId,
       userId: actor.userId,
       registrationId: registration?.id ?? null,
@@ -119,7 +125,7 @@ export async function recordAcceptedAttempt(
   meta: RequestMeta,
   receivedAt: Date,
 ): Promise<void> {
-  await tx.bidAttempts.append({
+  await appendAttempt(tx, {
     auctionId: auction.id,
     userId: actor.userId,
     registrationId: bid.registrationId,

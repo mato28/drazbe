@@ -17,7 +17,8 @@ import {
 } from './attempts';
 import { notifyOutbid } from '../notifications/bidder-alerts';
 import { assertEligible } from './eligibility';
-import { bidHash, genesisHash } from './hash';
+import { ensureRulesFrozen } from '../auctions/frozen-rules';
+import { BID_HASH_VERSION, bidHash, genesisHash } from './hash';
 import {
   bidAmountError,
   continuationEndsAt,
@@ -117,18 +118,12 @@ async function appendBid(
   serverTime: Date,
   idempotencyKey: string,
 ) {
+  const rulesHash = await ensureRulesFrozen(tx, auction, serverTime);
   const last = await tx.bids.findLast(auction.id);
   const seq = (last?.seq ?? 0) + 1;
   const prevHash = last?.hash ?? genesisHash(auction.id);
-  const hash = bidHash({
-    prevHash,
-    auctionId: auction.id,
-    pseudonym: registration.pseudonym,
-    amountCents,
-    serverTime,
-    seq,
-  });
-  const bid = await tx.bids.append({
+  const fields = {
+    hashVersion: BID_HASH_VERSION,
     auctionId: auction.id,
     registrationId: registration.id,
     seq,
@@ -136,9 +131,9 @@ async function appendBid(
     kind,
     serverTime,
     prevHash,
-    hash,
-    idempotencyKey,
-  });
+  };
+  const hash = bidHash({ ...fields, pseudonym: registration.pseudonym }, rulesHash);
+  const bid = await tx.bids.append({ ...fields, hash, idempotencyKey });
   return { ...bid, pseudonym: registration.pseudonym };
 }
 
