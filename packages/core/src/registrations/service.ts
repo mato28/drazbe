@@ -18,7 +18,7 @@ import { configOf } from '../auctions/service';
 import { missingOnboardingSteps } from '../bidders/service';
 import { type Actor, type ServiceContext } from '../context';
 import { removeDocument, storeDocument } from '../documents/service';
-import { DomainError, notFound, validationError } from '../errors';
+import { DomainError, type FieldErrors, hasErrors, notFound, validationError } from '../errors';
 import { type BankTransaction, parseBankStatement } from '../payments/bank-statement';
 import { type DepositMatch, matchDeposits, type MatchConfidence } from '../payments/matching';
 import { buildDepositReference } from '../payments/sklic';
@@ -474,6 +474,16 @@ async function markDepositPaid(
   return row;
 }
 
+/** Calendar day in Slovenia, YYYY-MM-DD. */
+const ljubljanaDate = (d: Date): string =>
+  new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Ljubljana' }).format(d);
+
+/** "2026-12-09" -> "9. 12. 2026". */
+const formatIsoDate = (iso: string): string => {
+  const [y, m, day] = iso.split('-');
+  return `${String(Number(day))}. ${String(Number(m))}. ${y ?? ''}`;
+};
+
 // LEGAL-REVIEW: deposits received after the registration deadline — see docs/legal-review.md
 /** Manually mark the deposit paid, or undo that while the registration is still pending. */
 export async function setDeposit(
@@ -489,17 +499,23 @@ export async function setDeposit(
   if (update.status === 'PAID') {
     if (current !== 'PENDING')
       throw new DomainError('CONFLICT', 'Varščina je že označena kot plačana.');
+    const errors: FieldErrors = {};
+    if (update.receivedAmountCents !== d.auction.depositCents) {
+      errors.receivedAmountCents = `Prejeti znesek (${formatCents(update.receivedAmountCents)}) ni enak varščini (${formatCents(d.auction.depositCents)}).`;
+    }
+    if (update.receivedOn > ljubljanaDate(ctx.clock.now())) {
+      errors.receivedOn = 'Datum prejema ne more biti v prihodnosti.';
+    }
+    if (hasErrors(errors)) throw validationError(errors);
+    const received = `Prejeto ${formatIsoDate(update.receivedOn)} z računa na ime dražitelja`;
+    const note = update.note?.trim() ? `${received}. ${update.note.trim()}` : received;
     return ctx.uow.transaction((repos) =>
-      markDepositPaid(
-        ctx,
-        repos,
-        actor,
-        d,
-        update.note?.trim() ? update.note.trim() : 'Ročno potrjeno',
-        {
-          source: 'manual',
-        },
-      ),
+      markDepositPaid(ctx, repos, actor, d, note, {
+        source: 'manual',
+        receivedAmountCents: update.receivedAmountCents.toString(),
+        receivedOn: update.receivedOn,
+        fromBidderAccount: true,
+      }),
     );
   }
 

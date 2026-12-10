@@ -25,6 +25,7 @@ import { RefundPanel } from '@/components/post-auction/refund-panel';
 import { SignatureCheckView } from '@/components/post-auction/signature-check';
 import { TrusteeSalePanel } from '@/components/post-auction/trustee-sale-panel';
 import { AuctionActions } from '@/components/trustee/auction-actions';
+import { DepositConfirmButton } from '@/components/trustee/deposit-confirm';
 import { LotSummary } from '@/components/trustee/lot-summary';
 import { Badge } from '@/components/ui/badge';
 import { DataTable, Td } from '@/components/trustee/data-table';
@@ -180,6 +181,9 @@ export default async function AuctionPage({
   const running = a.status === 'LIVE' || a.status === 'PREEMPTION';
 
   const base = `/upravitelj/drazbe/${a.id}`;
+  const registrationOpen = a.status === 'PUBLISHED' || a.status === 'REGISTRATION_CLOSED';
+  const canConfirmDeposit = (r: { status: string; depositStatus: string }) =>
+    registrationOpen && r.status !== 'REJECTED' && r.depositStatus === 'PENDING';
   const tab: Tab =
     a.status !== 'DRAFT' && TABS.includes(query.zavihek as Tab)
       ? (query.zavihek as Tab)
@@ -687,13 +691,29 @@ export default async function AuctionPage({
                       )}
                     </Td>
                     <Td align="right">
-                      <Button
-                        asChild
-                        size="sm"
-                        variant={r.status === 'PENDING' ? 'default' : 'outline'}
-                      >
-                        <Link href={`/upravitelj/prijave/${r.id}`}>Preglej</Link>
-                      </Button>
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          asChild
+                          size="sm"
+                          variant={
+                            r.status === 'PENDING' && !canConfirmDeposit(r) ? 'default' : 'outline'
+                          }
+                        >
+                          <Link href={`/upravitelj/prijave/${r.id}`}>Preglej</Link>
+                        </Button>
+                        {canConfirmDeposit(r) && (
+                          <DepositConfirmButton
+                            registrationId={r.id}
+                            bidderName={
+                              bidder.type === 'COMPANY' && bidder.companyName
+                                ? bidder.companyName
+                                : bidder.fullName
+                            }
+                            paymentReference={r.paymentReference}
+                            depositCents={a.depositCents.toString()}
+                          />
+                        )}
+                      </div>
                     </Td>
                   </tr>
                 ))}

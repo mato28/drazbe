@@ -38,6 +38,7 @@ export function RegistrationReviewActions({
   isPreemptionHolder,
   preemptionRank,
   editable,
+  deposit,
 }: {
   registrationId: string;
   identityStatus: VerificationStatus;
@@ -51,6 +52,8 @@ export function RegistrationReviewActions({
   preemptionRank: number | null;
   /** False once the auction is past the registration phase. */
   editable: boolean;
+  /** "Potrdi plačilo" button with its dialog. */
+  deposit: ReactNode;
 }) {
   const router = useRouter();
   const [panel, setPanel] = useState<Panel>(null);
@@ -169,29 +172,15 @@ export function RegistrationReviewActions({
             </>
           ) : (
             editable && (
-              <form
-                className="grid gap-2"
-                onSubmit={(e: SubmitEvent<HTMLFormElement>) => {
-                  e.preventDefault();
-                  void run('deposit', {
-                    status: 'PAID',
-                    note: textField(new FormData(e.currentTarget), 'note'),
-                  });
-                }}
-              >
-                <Input
-                  name="note"
-                  aria-label="Opomba"
-                  placeholder="Opomba, npr. izpisek 27. 11. 2026"
-                  maxLength={500}
-                />
-                <Button type="submit" size="sm" className="w-fit" disabled={pending}>
-                  Označi kot plačano
-                </Button>
+              <>
+                <p className="text-sm text-subtle">
+                  Varščina še ni potrjena. Preverite prejem na računu stečajnega dolžnika.
+                </p>
+                <div>{deposit}</div>
                 <p className="text-xs text-subtle">
                   Več plačil hkrati lahko potrdite z uvozom bančnega izpiska.
                 </p>
-              </form>
+              </>
             )
           )}
         </Card>

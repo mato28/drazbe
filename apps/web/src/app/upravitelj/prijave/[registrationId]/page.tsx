@@ -5,6 +5,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { DepositBadge, IdentityBadge, RegistrationBadge } from '@/components/status-badges';
+import { DepositConfirmButton } from '@/components/trustee/deposit-confirm';
 import { RegistrationReviewActions } from '@/components/trustee/registration-review-actions';
 import { Alert } from '@/components/ui/alert';
 import { serviceContext } from '@/server/services';
@@ -113,6 +114,14 @@ export default async function RegistrationReviewPage({
         isPreemptionHolder={r.isPreemptionHolder}
         preemptionRank={r.preemptionRank}
         editable={editable}
+        deposit={
+          <DepositConfirmButton
+            registrationId={r.id}
+            bidderName={b.type === 'COMPANY' && b.companyName ? b.companyName : b.fullName}
+            paymentReference={r.paymentReference}
+            depositCents={auction.depositCents.toString()}
+          />
+        }
       />
 
       <Card title="Dražitelj">

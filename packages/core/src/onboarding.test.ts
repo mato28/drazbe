@@ -25,6 +25,17 @@ import {
 } from './testing/harness';
 
 let h: Harness;
+
+/** "Potrdi plačilo varščine" with the test auction's deposit, received on NOW's day. */
+const paidUpdate = (
+  over: { receivedAmountCents?: bigint; receivedOn?: string; note?: string } = {},
+) => ({
+  status: 'PAID' as const,
+  receivedAmountCents: 1_000_000n,
+  receivedOn: '2030-01-02',
+  fromBidderAccount: true as const,
+  ...over,
+});
 beforeAll(() => {
   h = createHarness(inject('databaseUrl'));
 });
@@ -239,14 +250,16 @@ describe('full flow: profile -> registration -> APPROVED', () => {
       decision: 'VERIFIED',
     });
     expect(profile).toMatchObject({ status: 'VERIFIED', verifiedBy: trustee.userId });
-    const paid = await registrationService.setDeposit(h.ctx, trustee, reg.id, {
-      status: 'PAID',
-      note: 'izpisek 27. 11.',
-    });
+    const paid = await registrationService.setDeposit(
+      h.ctx,
+      trustee,
+      reg.id,
+      paidUpdate({ note: 'izpisek 27. 11.' }),
+    );
     expect(paid).toMatchObject({
       depositStatus: 'PAID',
       depositMarkedBy: trustee.userId,
-      depositNote: 'izpisek 27. 11.',
+      depositNote: 'Prejeto 2. 1. 2030 z računa na ime dražitelja. izpisek 27. 11.',
     });
     expect((await domainError(requireBiddingAccess(h.ctx, bidder, auction.id))).code).toBe(
       'FORBIDDEN',
@@ -388,7 +401,7 @@ describe('trustee review', () => {
     for (const call of [
       () => registrationService.getRegistrationReview(h.ctx, other, reg.id),
       () => registrationService.decideIdentity(h.ctx, other, reg.id, { decision: 'VERIFIED' }),
-      () => registrationService.setDeposit(h.ctx, other, reg.id, { status: 'PAID' }),
+      () => registrationService.setDeposit(h.ctx, other, reg.id, paidUpdate()),
       () => registrationService.approveRegistration(h.ctx, other, reg.id),
       () => registrationService.rejectRegistration(h.ctx, other, reg.id, 'Razlog za zavrnitev.'),
       // … and a trustee with no registration from this bidder cannot open their ID document.
@@ -468,15 +481,41 @@ describe('trustee review', () => {
     ).toBe('CONFLICT');
   });
 
+  it('confirming checks the amount received and the date', async () => {
+    const { trustee, reg } = await pending();
+    const wrong = await domainError(
+      registrationService.setDeposit(
+        h.ctx,
+        trustee,
+        reg.id,
+        paidUpdate({ receivedAmountCents: 900_000n }),
+      ),
+    );
+    expect(wrong.fields?.receivedAmountCents).toMatch(/ni enak varščini/);
+    const future = await domainError(
+      registrationService.setDeposit(
+        h.ctx,
+        trustee,
+        reg.id,
+        paidUpdate({ receivedOn: '2030-01-03' }),
+      ),
+    );
+    expect(future.fields?.receivedOn).toMatch(/prihodnosti/);
+    await registrationService.setDeposit(h.ctx, trustee, reg.id, paidUpdate());
+    const audit = await h.ctx.uow.repos.auditLog.listForEntity('auction_registration', reg.id);
+    expect(audit.find((e) => e.action === 'deposit.marked_paid')?.after).toMatchObject({
+      receivedAmountCents: '1000000',
+      receivedOn: '2030-01-02',
+      fromBidderAccount: true,
+    });
+  });
+
   it('marks and unmarks the deposit, with audit entries', async () => {
     const { trustee, reg } = await pending();
-    await registrationService.setDeposit(h.ctx, trustee, reg.id, { status: 'PAID' });
+    await registrationService.setDeposit(h.ctx, trustee, reg.id, paidUpdate());
     expect(
-      (
-        await domainError(
-          registrationService.setDeposit(h.ctx, trustee, reg.id, { status: 'PAID' }),
-        )
-      ).code,
+      (await domainError(registrationService.setDeposit(h.ctx, trustee, reg.id, paidUpdate())))
+        .code,
     ).toBe('CONFLICT');
     const undone = await registrationService.setDeposit(h.ctx, trustee, reg.id, {
       status: 'PENDING',

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { VERIFICATION_STATUSES } from './bidders';
-import { requiredText } from './common';
+import { centsString, requiredText } from './common';
 
 export const REGISTRATION_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'] as const;
 export type RegistrationStatus = (typeof REGISTRATION_STATUSES)[number];
@@ -40,11 +40,25 @@ export const identityDecisionSchema = z.discriminatedUnion('decision', [
 ]);
 export type IdentityDecision = z.infer<typeof identityDecisionSchema>;
 
-export const depositUpdateSchema = z.object({
-  status: z.enum(['PAID', 'PENDING']),
-  /** How the payment was established, e.g. "izpisek 27. 11. 2026". */
-  note: z.string().trim().max(500).optional(),
-});
+const depositNote = z.string().trim().max(500).optional();
+
+/**
+ * Trustee confirms a deposit payment by hand ("Potrdi plačilo varščine") or undoes that.
+ * Confirming records what was received, when, and that it came from the bidder's own account.
+ */
+export const depositUpdateSchema = z.discriminatedUnion('status', [
+  z.object({
+    status: z.literal('PAID'),
+    receivedAmountCents: centsString,
+    /** Booking date on the estate account, YYYY-MM-DD (Slovenian calendar day). */
+    receivedOn: z.iso.date({ error: 'Vnesite datum prejema.' }),
+    fromBidderAccount: z.literal(true, {
+      error: 'Potrdite, da je plačilo prispelo z računa na ime dražitelja.',
+    }),
+    note: depositNote,
+  }),
+  z.object({ status: z.literal('PENDING'), note: depositNote }),
+]);
 export type DepositUpdate = z.infer<typeof depositUpdateSchema>;
 
 export const preemptionUpdateSchema = z.discriminatedUnion('isHolder', [
