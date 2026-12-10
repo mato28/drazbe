@@ -24,6 +24,7 @@ export const DEMO_REQUEST_HREF: string | null = null;
 export const LEGAL_NAV = [
   { href: '/pogoji-uporabe', label: 'Splošni pogoji' },
   { href: '/varstvo-osebnih-podatkov', label: 'Zasebnost' },
+  { href: '/piskotki', label: 'Piškotki' },
 ] as const;
 
 /** Operator shown in the footer. Real company details are still to come (design/HANDOFF.md §7). */

@@ -1,3 +1,4 @@
+import { CookieNotice } from '@/components/site/cookie-notice';
 import type { Metadata, Viewport } from 'next';
 import { Host_Grotesk } from 'next/font/google';
 import type { ReactNode } from 'react';
@@ -45,7 +46,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="sl" className={hostGrotesk.variable}>
-      <body className="min-h-dvh font-sans">{children}</body>
+      <body className="min-h-dvh font-sans">
+        {children}
+        <CookieNotice />
+      </body>
     </html>
   );
 }
