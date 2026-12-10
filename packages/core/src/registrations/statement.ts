@@ -5,6 +5,11 @@ import { formatIban } from '../validation/iban';
 export interface DocumentContent {
   title: string;
   subtitle?: string;
+  /**
+   * Running header next to the logo on every page, e.g. "Dražba 1007 · St 1234/2026"; `tag`
+   * (e.g. "Sodni spis") is emphasised after it.
+   */
+  header?: { reference: string; tag?: string };
   sections: DocumentSection[];
   /** Signature block at the end: left and right signature lines with captions. */
   signature?: { placeAndDate: string; signer: string };
@@ -95,10 +100,11 @@ export function buildStatementContent(input: StatementInput): DocumentContent {
   return {
     title: 'Izjava dražitelja',
     subtitle: `Prijava na javno dražbo št. ${a.number}`,
+    header: { reference: `Dražba ${a.number} · ${c.caseNumber}` },
     sections: [
-      { heading: 'Dražitelj', rows: who },
+      { heading: '1. Dražitelj', rows: who },
       {
-        heading: 'Dražba',
+        heading: '2. Dražba',
         rows: [
           ['Predmet prodaje', lot.title],
           ...(lot.idZnak ? ([['ID znak', lot.idZnak]] as [string, string][]) : []),
@@ -112,7 +118,7 @@ export function buildStatementContent(input: StatementInput): DocumentContent {
         ],
       },
       {
-        heading: 'Izjavljam',
+        heading: '3. Izjavljam',
         items: [
           `da ${isCompany ? 'pravna oseba, ki jo zastopam, ni' : 'nisem'} oseba, ki po zakonu, ki ureja finančno poslovanje, postopke zaradi insolventnosti in prisilno prenehanje (ZFPPIPP), ne more biti kupec premoženja stečajnega dolžnika, in sicer ${isCompany ? 'ni' : 'nisem'}: ${EXCLUDED_PERSONS.join('; ')};`,
           'da sem seznanjen s pravnim in dejanskim stanjem predmeta prodaje, z objavljeno dokumentacijo ter s tem, da se predmet prodaja po načelu videno–kupljeno;',
@@ -122,7 +128,7 @@ export function buildStatementContent(input: StatementInput): DocumentContent {
           'da so podatki v tej izjavi resnični in popolni.',
         ],
       },
-      { heading: 'Pravila dražbe', items: input.rules },
+      { heading: '4. Pravila dražbe', items: input.rules },
     ],
     signature: {
       placeAndDate: 'Kraj in datum',

@@ -217,10 +217,10 @@ export async function generateContract(
     priceDays,
   };
   const template = saleContractTemplateFor(detail.lot.type);
-  const content = fillContractTemplate(
-    template,
-    contractValues({ ...detail, sale }, report.sha256, now),
-  );
+  const content = {
+    ...fillContractTemplate(template, contractValues({ ...detail, sale }, report.sha256, now)),
+    header: { reference: `Dražba ${String(detail.auction.number)} · ${detail.case.caseNumber}` },
+  };
   const bytes = await ctx.pdf.render(content);
   const doc = await storeGeneratedDocument(
     ctx,

@@ -128,7 +128,7 @@ export async function signStatement(
     sections: [
       ...content.sections,
       {
-        heading: 'Elektronski podpis',
+        heading: `${String(content.sections.length + 1)}. Elektronski podpis`,
         rows: [
           ['Podpisnik', input.signerName.trim()],
           ['Način podpisa', METHOD_LABEL[method]],

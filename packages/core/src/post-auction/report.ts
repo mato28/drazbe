@@ -356,7 +356,7 @@ export function buildAuctionReport(d: AuctionReportData, withIdentities: boolean
     {
       heading: 'Zgoščene vrednosti (SHA-256)',
       paragraphs: [
-        'hash = sha256(prejšnji hash | id dražbe | oznaka dražitelja | znesek v centih | čas strežnika ISO | zaporedna št.). Prva ponudba se veže na sha256(id dražbe). Vsaka sprememba, izbris ali vrinjenje ponudbe spremeni vse naslednje vrednosti.',
+        'hash = sha256 kanoničnega JSON zapisa ponudbe {amountCents, auctionId, kind, prevHash, pseudonym, registrationId, rulesHash, seq, serverTime, v}: znesek v centih, id dražbe, vrsta ponudbe, prejšnja zgoščena vrednost, oznaka in prijava dražitelja, zgoščena vrednost zamrznjenih pravil, zaporedna številka in čas strežnika. Prva ponudba se veže na sha256(id dražbe). Vsaka sprememba, izbris ali vrinjenje ponudbe spremeni vse naslednje vrednosti. Natančen opis zapisa je priložen dokaznemu gradivu (README.txt).',
       ],
       table: {
         compact: true,
@@ -407,10 +407,19 @@ export function buildAuctionReport(d: AuctionReportData, withIdentities: boolean
     },
   ];
 
+  // Main sections are numbered (design "Zapisnik"); a sub-list such as the refused attempts is not.
+  let n = 0;
+  const version = withIdentities ? 'Različica za sodni spis' : 'Javna različica';
   return {
-    title: `Zapisnik o javni dražbi št. ${String(a.number)}`,
-    subtitle: `${d.lot.title}${withIdentities ? '' : ' · javna različica (brez identitet dražiteljev)'}`,
-    sections,
+    title: `Zapisnik o spletni javni dražbi št. ${String(a.number)}`,
+    subtitle: withIdentities ? version : `${version} (brez identitet dražiteljev)`,
+    header: {
+      reference: `Dražba ${String(a.number)} · ${d.case.caseNumber}`,
+      tag: withIdentities ? 'Sodni spis' : 'Javna različica',
+    },
+    sections: sections.map((s) =>
+      s.heading.startsWith('Zavrnjeni') ? s : { ...s, heading: `${String(++n)}. ${s.heading}` },
+    ),
     footer: `Zapisnik je samodejno izdelala platforma Slobid ${formatTimestamp(d.generatedAt)} iz nespremenljivega dnevnika ponudb. Zgoščena vrednost (SHA-256) te datoteke je shranjena ob dokumentu.`,
   };
 }
