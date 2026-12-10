@@ -36,14 +36,24 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 
 type Lot = Awaited<ReturnType<typeof caseService.getCase>>['lots'][number];
 
-function itemSub(i: CaseItem<Lot>): string {
+/** Second line: what and where, the auction number, and a way to the item once it has one. */
+function itemSub(i: CaseItem<Lot>): ReactNode {
   const lot = i.lot;
-  return [
+  const text = [
     lot.type === 'REAL_ESTATE' ? lot.address : LOT_TYPE_LABEL[lot.type],
     i.auction ? `št. ${String(i.auction.number)}` : null,
   ]
     .filter(Boolean)
     .join(' · ');
+  if (!i.auction) return text;
+  return (
+    <>
+      {text && `${text} · `}
+      <Link href={`/upravitelj/predmeti/${lot.id}`} className="text-link hover:underline">
+        Predmet prodaje
+      </Link>
+    </>
+  );
 }
 
 /** One row per item with its latest auction and the next step (design PortalPodjetje). */

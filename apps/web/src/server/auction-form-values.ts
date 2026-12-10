@@ -61,3 +61,22 @@ export function auctionFormValues(a: AuctionRow): AuctionFormValues {
     courtApprovalRef: a.courtApprovalRef ?? '',
   };
 }
+
+/**
+ * A repeated auction of the same item: the terms of the previous (unsuccessful or cancelled)
+ * auction with new dates. The court's consent is not copied: a new sale needs its own.
+ */
+export function repeatAuctionFormValues(
+  previous: AuctionRow,
+  lot: LotRow,
+  now: Date,
+): AuctionFormValues {
+  const fresh = newAuctionFormValues(lot, now);
+  return {
+    ...auctionFormValues(previous),
+    startsAt: fresh.startsAt,
+    endsAt: previous.type === 'ASCENDING' ? fresh.endsAt : '',
+    registrationDeadline: fresh.registrationDeadline,
+    courtApprovalRef: '',
+  };
+}

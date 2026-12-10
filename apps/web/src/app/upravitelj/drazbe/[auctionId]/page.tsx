@@ -1,5 +1,6 @@
 import {
   auctionService,
+  lotService,
   type BidTimestampCheck,
   descendingSchedule,
   formatIban,
@@ -24,6 +25,7 @@ import { RefundPanel } from '@/components/post-auction/refund-panel';
 import { SignatureCheckView } from '@/components/post-auction/signature-check';
 import { TrusteeSalePanel } from '@/components/post-auction/trustee-sale-panel';
 import { AuctionActions } from '@/components/trustee/auction-actions';
+import { LotSummary } from '@/components/trustee/lot-summary';
 import { Badge } from '@/components/ui/badge';
 import { DataTable, Td } from '@/components/trustee/data-table';
 import { AuctionStatusBadge } from '@/components/trustee/status-badge';
@@ -165,10 +167,11 @@ export default async function AuctionPage({
     history,
   } = await load(() => auctionService.getAuction(ctx, actor, auctionId));
   // Independent reads: run them together rather than one after another.
-  const [registrations, outcome, post] = await Promise.all([
+  const [registrations, outcome, post, lotDetail] = await Promise.all([
     a.status === 'DRAFT' ? [] : registrationService.listAuctionRegistrations(ctx, actor, auctionId),
     HAS_OUTCOME.includes(a.status) ? getAuctionOutcome(ctx, actor, auctionId) : null,
     a.settledAt ? getTrusteePostAuction(ctx, actor, auctionId) : null,
+    lotService.getLot(ctx, actor, lot.id),
   ]);
   const schedule = descendingSchedule(auctionService.configOf(a));
   const sale = post?.sale ?? null;
@@ -289,6 +292,8 @@ export default async function AuctionPage({
                 lot.isAgricultural ? auctionService.AGRICULTURAL_NOT_SUPPORTED : null
               }
             />
+
+            <LotSummary lot={lot} documents={lotDetail.documents} editable={!lotDetail.locked} />
 
             {outcome && (
               <div className="grid items-start gap-4 lg:grid-cols-2">
