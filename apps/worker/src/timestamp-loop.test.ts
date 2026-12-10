@@ -37,6 +37,6 @@ describe('time-stamp loop', () => {
       expect(calls).toBe(4);
     });
     await stop();
-    expect(logger.info).toHaveBeenCalledWith('time-stamps added (bids, attempt seals): 2');
+    expect(logger.info).toHaveBeenCalledWith('time-stamps added (bids, attempt seals, events): 2');
   });
 });

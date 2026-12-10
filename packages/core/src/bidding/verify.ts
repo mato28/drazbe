@@ -6,7 +6,14 @@ import { sha256Hex } from '../evidence/canonical';
 import { type AttemptChainVerification, verifyAttemptChain } from './attempt-chain';
 import { checkBidsAgainstRules } from './rule-check';
 import { builtInTrustAnchors } from '../timestamping/trust-anchors';
-import { type BidTimestampCheck, checkBidTimestamp } from '../timestamping/service';
+import {
+  type BidTimestampCheck,
+  checkBidTimestamp,
+  checkEvidenceStamp,
+  type EvidenceStampCheck,
+} from '../timestamping/service';
+import { attemptsGenesisHash } from './attempt-chain';
+import { genesisHash } from './hash';
 
 export interface AuctionVerification extends ChainVerification {
   auctionId: string;
@@ -20,6 +27,8 @@ export interface AuctionVerification extends ChainVerification {
   rulesChecked: boolean;
   /** Chain of all bid attempts (accepted and refused) and its time-stamp seals. */
   attempts: AttemptChainVerification;
+  /** Time-stamped auction events: start, close, trustee action, sealed report. */
+  events: EvidenceStampCheck[];
 }
 
 export interface VerifyContext extends Pick<BiddingContext, 'uow'> {
@@ -39,10 +48,11 @@ export async function verifyAuction(
   const { repos } = ctx.uow;
   const auction = await repos.auctions.findById(auctionId);
   if (!auction) return null;
-  const [bids, attempts, seals] = await Promise.all([
+  const [bids, attempts, seals, stamps] = await Promise.all([
     repos.bids.listByAuctionWithPseudonym(auctionId),
     repos.bidAttempts.listByAuction(auctionId),
     repos.bidAttempts.listSeals(auctionId),
+    repos.evidenceStamps.listByAuction(auctionId),
   ]);
   const result = verifyBidChain(auctionId, bids, auction.rulesHash);
   const rules = parseFrozenRules(auction.rulesSnapshot);
@@ -69,10 +79,34 @@ export async function verifyAuction(
   const trust = ctx.timestampTrust ?? builtInTrustAnchors();
   const timestamps = bids.map((b) => checkBidTimestamp(b, trust));
   const attemptCheck = verifyAttemptChain(auctionId, attempts, seals, trust);
+  const chains = {
+    bids: new Map([[0, genesisHash(auctionId)], ...bids.map((b) => [b.seq, b.hash] as const)]),
+    attempts: new Map([
+      [0, attemptsGenesisHash(auctionId)],
+      ...attempts.map((a) => [a.seq, a.hash] as const),
+    ]),
+  };
+  const events = stamps.map((s) => checkEvidenceStamp(s, chains, trust));
+  const eventProblems = events.flatMap((e) =>
+    e.problems.map((p) => ({ seq: 0, problem: `event ${String(e.seq)} ${e.kind}: ${p}` })),
+  );
+  // Every started auction has a time-stamped start; every closed public one a closing event.
+  if (auction.rulesHash !== null && !stamps.some((s) => s.kind === 'AUCTION_STARTED')) {
+    eventProblems.push({ seq: 0, problem: 'no AUCTION_STARTED event' });
+  }
+  const closing = stamps.filter((s) => s.kind === 'PHASE_CLOSED' || s.kind === 'TRUSTEE_ACTION');
+  if (
+    auction.closedAt !== null &&
+    auction.publishedAt !== null &&
+    !closing.some((s) => s.subject.includes(`"status":"${auction.status}"`))
+  ) {
+    eventProblems.push({ seq: 0, problem: `no closing event for status ${auction.status}` });
+  }
   const problems = [
     ...result.problems,
     ...ruleProblems,
     ...attemptCheck.problems.map((p) => ({ ...p, problem: `attempts: ${p.problem}` })),
+    ...eventProblems,
     ...timestamps.flatMap((t) =>
       t.problems.map((p) => ({ seq: t.seq, problem: `time-stamp: ${p}` })),
     ),
@@ -86,6 +120,7 @@ export async function verifyAuction(
     rulesHash: auction.rulesHash,
     rulesChecked: rules !== null && ruleProblems.length === 0,
     attempts: attemptCheck,
+    events,
     valid: problems.length === 0 && priceConsistent,
   };
 }

@@ -2,18 +2,16 @@ import { type BidKind } from '@domik/shared';
 import { canonicalJson, sha256Hex } from '../evidence/canonical';
 
 /**
- * Bid hash chain (court evidence). Exact formats: docs/evidence-format.md.
+ * Bid hash chain (court evidence). Exact format: docs/evidence-format.md.
  *
- * Version 1 (bids stored before 2026-12-10):
- *   sha256(prevHash|auctionId|pseudonym|amountCents|serverTimeISO|seq)
- * Version 2 (all new bids): sha256 of canonical JSON
+ * hash = sha256 of canonical JSON
  *   {amountCents, auctionId, kind, prevHash, pseudonym, registrationId, rulesHash, seq,
- *    serverTime, v: 2}
- * Version 2 adds the kind (BID / ACCEPT / PREEMPTION_MATCH), the registration and the hash of
- * the rules frozen at the start, and removes any doubt about field boundaries.
+ *    serverTime, v: 1}
+ * It covers the kind (BID / ACCEPT / PREEMPTION_MATCH), the bidder's registration and the hash
+ * of the rules frozen at the start. `hashVersion` names the format, for any future change.
  */
 
-export const BID_HASH_VERSION = 2;
+export const BID_HASH_VERSION = 1;
 
 /** prevHash of the first bid of an auction (matches the DB chain trigger). */
 export function genesisHash(auctionId: string): string {
@@ -32,25 +30,14 @@ export interface BidHashInput {
   seq: number;
 }
 
-/**
- * The exact UTF-8 text a bid hash is computed over (also handed to experts as evidence).
- * `rulesHash` is the auction's frozen-rules hash; version 1 does not use it.
- */
+/** The exact UTF-8 text a bid hash is computed over (also handed to experts as evidence). */
 export function bidHashPreimage(b: BidHashInput, rulesHash: string | null): string {
-  if (b.hashVersion === 1) {
-    return [
-      b.prevHash,
-      b.auctionId,
-      b.pseudonym,
-      b.amountCents.toString(),
-      b.serverTime.toISOString(),
-      String(b.seq),
-    ].join('|');
+  if (b.hashVersion !== BID_HASH_VERSION) {
+    throw new Error(`unknown bid hash version ${String(b.hashVersion)}`);
   }
-  if (b.hashVersion !== 2) throw new Error(`unknown bid hash version ${String(b.hashVersion)}`);
-  if (rulesHash === null) throw new Error('a version 2 bid needs the frozen rules hash');
+  if (rulesHash === null) throw new Error('a bid needs the frozen rules hash');
   return canonicalJson({
-    v: 2,
+    v: BID_HASH_VERSION,
     auctionId: b.auctionId,
     seq: b.seq,
     prevHash: b.prevHash,
@@ -86,8 +73,8 @@ export interface ChainVerification {
 
 /**
  * Re-verifies an auction's bid log from scratch: seq must be 1..n without gaps, every prevHash
- * must equal the previous hash and every hash must recompute from the stored data (and, for
- * version 2, the auction's frozen rules). Any tampering — changed amount, time, kind, bidder,
+ * must equal the previous hash and every hash must recompute from the stored data and the
+ * auction's frozen rules. Any tampering — changed amount, time, kind, bidder,
  * deleted or inserted bid, changed rules — is reported.
  */
 export function verifyBidChain(
@@ -98,7 +85,6 @@ export function verifyBidChain(
   const problems: ChainProblem[] = [];
   let expectedPrev = genesisHash(auctionId);
   const sorted = [...bids].sort((a, b) => a.seq - b.seq);
-  let seenV2 = false;
 
   sorted.forEach((b, i) => {
     if (b.auctionId !== auctionId) {
@@ -110,10 +96,6 @@ export function verifyBidChain(
     if (b.prevHash !== expectedPrev) {
       problems.push({ seq: b.seq, problem: 'prevHash does not match the previous bid' });
     }
-    if (b.hashVersion === 1 && seenV2) {
-      problems.push({ seq: b.seq, problem: 'version 1 bid after a version 2 bid' });
-    }
-    if (b.hashVersion === 2) seenV2 = true;
     let recomputed: string | null = null;
     try {
       recomputed = bidHash({ ...b, auctionId }, rulesHash);

@@ -117,8 +117,10 @@ export {
 export {
   checkBidTimestamp,
   sealAttemptChains,
+  timestampEvidenceStamps,
   timestampPendingBids,
   type BidTimestampCheck,
+  type EvidenceStampCheck,
   type TimestampPass,
 } from './timestamping/service';
 export { parseCertificates, verifyTimeStampToken } from './timestamping/rfc3161';

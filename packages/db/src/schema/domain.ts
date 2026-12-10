@@ -293,6 +293,11 @@ export const auctions = pgTable(
   },
   (t) => [
     index().on(t.lotId),
+    // Once an auction has started, its rules are frozen (court evidence).
+    check(
+      'auctions_rules_frozen_once_started',
+      sql`${t.status} IN ('DRAFT', 'PUBLISHED', 'REGISTRATION_CLOSED', 'CANCELLED') OR ${t.rulesHash} IS NOT NULL`,
+    ),
     // A lot can have at most one auction that is not finished (repeat auctions come after).
     uniqueIndex('auctions_one_open_per_lot')
       .on(t.lotId)

@@ -13,6 +13,7 @@ import {
   NOW,
   PDF_BYTES,
   PNG_BYTES,
+  markLive,
 } from './testing/harness';
 
 let h: Harness;
@@ -211,7 +212,7 @@ describe('public phase', () => {
           .total,
       ).toBe(1);
 
-      await h.ctx.uow.repos.auctions.update(auction.id, { status: 'LIVE' });
+      await markLive(h, auction.id);
       expect((await publicService.getPublicAuction(h.ctx, auction.id)).phase).toBe('LIVE');
       expect(
         (await publicService.listPublicAuctions(h.ctx, q({ kraj, stanje: 'LIVE' }))).total,

@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { createDb, type DbHandle } from './client';
-import { auctions, auditLog, bidAttempts, bidAttemptSeals, bids } from './schema';
+import { auctions, auditLog, bidAttempts, bidAttemptSeals, bids, evidenceStamps } from './schema';
 import {
   attemptLink,
   chainedBid,
@@ -252,7 +252,7 @@ describe('bid_attempts chain', () => {
       ),
     );
     const rows = (await f.repos.bidAttempts.listByAuction(f.auction.id)).sort(
-      (a, b) => (a.seq ?? 0) - (b.seq ?? 0),
+      (a, b) => a.seq - b.seq,
     );
     expect(rows.map((r) => r.seq)).toEqual(Array.from({ length: 12 }, (_, i) => i + 1));
     rows.slice(1).forEach((r, i) => {
@@ -260,12 +260,9 @@ describe('bid_attempts chain', () => {
     });
   });
 
-  it('rejects an unchained attempt, a gap and a forged prev_hash', async () => {
+  it('rejects a gap and a forged prev_hash', async () => {
     const f = await createAuctionFixture(handle.db);
     const genesis = sha256Hex(`bid_attempts:${f.auction.id}`);
-    expect(await dbError(handle.db.insert(bidAttempts).values(refused(f)))).toMatch(
-      /must be chained/,
-    );
     expect(
       await dbError(
         f.repos.bidAttempts.appendChained(refused(f), () => ({
@@ -303,7 +300,7 @@ describe('bid_attempts chain', () => {
       seq: 1,
       hash: a.hash,
     });
-    const row = await f.repos.bidAttempts.appendSeal({ ...seal, headHash: a.hash ?? '' });
+    const row = await f.repos.bidAttempts.appendSeal({ ...seal, headHash: a.hash });
     expect(
       (await f.repos.bidAttempts.listUnsealedHeads(1000)).some((h) => h.auctionId === f.auction.id),
     ).toBe(false);
@@ -315,7 +312,7 @@ describe('bid_attempts chain', () => {
 
 describe('frozen auction rules', () => {
   it('are set once as sha256(snapshot) and cannot change afterwards', async () => {
-    const f = await createAuctionFixture(handle.db);
+    const f = await createAuctionFixture(handle.db, { frozenRules: false });
     const text = '{"v":1}';
     expect(
       await dbError(
@@ -333,7 +330,54 @@ describe('frozen auction rules', () => {
         ),
       ),
     ).toMatch(/cannot be changed/);
+    // A started auction must have frozen rules, and bids need them.
+    const g = await createAuctionFixture(handle.db, { frozenRules: false });
+    expect(await dbError(g.repos.auctions.update(g.auction.id, { status: 'LIVE' }))).toMatch(
+      /auctions_rules_frozen_once_started/,
+    );
+    expect(
+      await dbError(
+        g.repos.bids.append(
+          chainedBid(g.auction.id, g.registration.id, 1, sha256Hex(g.auction.id), 1n),
+        ),
+      ),
+    ).toMatch(/no frozen rules/);
     // Other columns stay editable.
     expect(await f.repos.auctions.update(f.auction.id, { closedReason: 'x' })).toBeTruthy();
+  });
+});
+
+describe('evidence_stamps', () => {
+  it('needs sha256(subject), is append-only and takes its TSA token once', async () => {
+    const f = await createAuctionFixture(handle.db);
+    const subject = `{"auctionId":"${f.auction.id}","v":1}`;
+    const base = {
+      auctionId: f.auction.id,
+      kind: 'AUCTION_STARTED',
+      subject,
+      createdAt: new Date(),
+    };
+    expect(
+      await dbError(f.repos.evidenceStamps.append({ ...base, subjectHash: '0'.repeat(64) })),
+    ).toMatch(/not sha256/);
+    const row = await f.repos.evidenceStamps.append({ ...base, subjectHash: sha256Hex(subject) });
+    expect(row.seq).toBe(1);
+
+    expect(
+      await dbError(
+        handle.db.execute(sql`UPDATE ${evidenceStamps} SET subject = '{}' WHERE id = ${row.id}`),
+      ),
+    ).toMatch(/append-only/);
+    expect(await f.repos.evidenceStamps.attachTsaToken(row.id, 'dG9rZW4=')).toBe(true);
+    expect(
+      await dbError(
+        handle.db.execute(
+          sql`UPDATE ${evidenceStamps} SET tsa_token = 'eA==' WHERE id = ${row.id}`,
+        ),
+      ),
+    ).toMatch(/append-only/);
+    expect(
+      await dbError(handle.db.execute(sql`DELETE FROM ${evidenceStamps} WHERE id = ${row.id}`)),
+    ).toMatch(/append-only/);
   });
 });

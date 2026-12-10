@@ -1,6 +1,7 @@
 import type { AuctionPatch, AuctionRow, Repositories } from '@domik/db';
 import { freezeRulesPatch } from '../auctions/frozen-rules';
 import { DomainError } from '../errors';
+import { recordEvidence } from '../evidence/events';
 import { settleAuction } from '../post-auction/settlement';
 import { descendingStepAt, eligiblePreemptionHolders, type DescendingStep } from './rules';
 
@@ -39,31 +40,27 @@ export function closeRegistration(tx: Repositories, a: AuctionRow, now: Date) {
 }
 
 /** Goes LIVE. DESCENDING starts at the price level due at `now` (normally the starting price). */
-export function startAuction(tx: Repositories, a: AuctionRow, now: Date) {
-  // The rules in force are frozen now; every bid hash commits to them (court evidence).
+export async function startAuction(tx: Repositories, a: AuctionRow, now: Date) {
+  // The rules in force are frozen now; every bid hash commits to them, and the start itself is
+  // time-stamped (the descending price schedule runs from here). Court evidence.
   const frozen = freezeRulesPatch(a);
   const rulesHash = frozen.rulesHash ?? a.rulesHash;
-  if (a.type === 'DESCENDING') {
-    const s = descendingStepAt(a, now);
-    return update(
-      tx,
-      a,
-      { status: 'LIVE', currentPriceCents: s.priceCents, currentStep: s.step, ...frozen },
-      'auction.started',
-      null,
-      now,
-      { currentPriceCents: s.priceCents.toString(), currentStep: s.step, rulesHash },
-    );
-  }
-  return update(
+  const s = a.type === 'DESCENDING' ? descendingStepAt(a, now) : null;
+  const row = await update(
     tx,
     a,
-    { status: 'LIVE', currentPriceCents: null, ...frozen },
+    s
+      ? { status: 'LIVE', currentPriceCents: s.priceCents, currentStep: s.step, ...frozen }
+      : { status: 'LIVE', currentPriceCents: null, ...frozen },
     'auction.started',
     null,
     now,
-    { rulesHash },
+    s
+      ? { currentPriceCents: s.priceCents.toString(), currentStep: s.step, rulesHash }
+      : { rulesHash },
   );
+  await recordEvidence(tx, row, 'AUCTION_STARTED', {}, now);
+  return row;
 }
 
 /** Moves a DESCENDING auction to the price level `s` (executed on server time). */
@@ -102,6 +99,7 @@ export async function markUnsuccessful(
     now,
     { reason },
   );
+  await recordEvidence(tx, row, 'PHASE_CLOSED', { reason }, now);
   return settleAuction(tx, row, now, appUrl);
 }
 
@@ -127,6 +125,17 @@ async function award(
       winnerPseudonym: leader.pseudonym,
       priceCents: a.currentPriceCents?.toString() ?? null,
     },
+  );
+  await recordEvidence(
+    tx,
+    row,
+    'PHASE_CLOSED',
+    {
+      winnerRegistrationId: leader.id,
+      winnerPseudonym: leader.pseudonym,
+      priceCents: a.currentPriceCents?.toString() ?? null,
+    },
+    now,
   );
   return settleAuction(tx, row, now, appUrl);
 }
@@ -155,7 +164,7 @@ export async function closeMainPhase(
     const regs = await tx.auctionRegistrations.listByAuction(a.id);
     if (eligiblePreemptionHolders(regs, a.leadingRegistrationId).length > 0) {
       const preemptionEndsAt = new Date(now.getTime() + a.preemptionWindowSec * 1000);
-      return update(
+      const row = await update(
         tx,
         a,
         { status: 'PREEMPTION', preemptionEndsAt },
@@ -164,6 +173,18 @@ export async function closeMainPhase(
         now,
         { preemptionEndsAt: preemptionEndsAt.toISOString() },
       );
+      await recordEvidence(
+        tx,
+        row,
+        'PHASE_CLOSED',
+        {
+          leaderRegistrationId: a.leadingRegistrationId,
+          priceCents: a.currentPriceCents?.toString() ?? null,
+          preemptionEndsAt: preemptionEndsAt.toISOString(),
+        },
+        now,
+      );
+      return row;
     }
   }
   return award(tx, a, now, appUrl, actorId);

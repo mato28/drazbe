@@ -13,6 +13,7 @@ import {
   NOW,
   PDF_BYTES,
   PNG_BYTES,
+  markLive,
 } from './testing/harness';
 
 let h: Harness;
@@ -501,7 +502,7 @@ describe('auctions — lifecycle', () => {
       message: 'Ustaviti je mogoče samo dražbo, ki poteka.',
     });
 
-    await h.ctx.uow.repos.auctions.update(a.id, { status: 'LIVE' }); // the worker clock will do this
+    await markLive(h, a.id); // the worker clock will do this
     const cantCancel = await domainError(
       auctionService.cancelAuction(h.ctx, trustee, a.id, 'Preklic med dražbo.'),
     );

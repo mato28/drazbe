@@ -1,10 +1,10 @@
-import type { AuctionPatch, AuctionRow, Repositories } from '@domik/db';
+import type { AuctionPatch, AuctionRow } from '@domik/db';
 import { canonicalJson, sha256Hex } from '../evidence/canonical';
 import { MIN_CONTINUATION_SEC } from '../bidding/rules';
 
 /**
  * The rules of an auction as frozen when it starts (court evidence, docs/evidence-format.md).
- * Stored as canonical JSON text; every version 2 bid hash commits to its sha256, so the price
+ * Stored as canonical JSON text; every bid hash commits to its sha256, so the price
  * schedule and bid rules in force can be proven and each bid re-checked against them.
  */
 // A type alias (not an interface) so it is assignable to CanonicalValue.
@@ -73,29 +73,4 @@ export function parseFrozenRules(text: string | null): FrozenRules | null {
   } catch {
     return null;
   }
-}
-
-/**
- * Hash of the auction's frozen rules, freezing them now if the auction started before rule
- * freezing existed (normally they are frozen when the auction goes LIVE). Inside the bid
- * transaction that holds the auction row lock.
- */
-export async function ensureRulesFrozen(
-  tx: Repositories,
-  a: AuctionRow,
-  now: Date,
-): Promise<string> {
-  if (a.rulesHash !== null) return a.rulesHash;
-  const patch = freezeRulesPatch(a);
-  await tx.auctions.update(a.id, patch);
-  await tx.auditLog.append({
-    actorId: null,
-    entity: 'auction',
-    entityId: a.id,
-    action: 'auction.rules_frozen',
-    after: { rulesHash: patch.rulesHash },
-    at: now,
-  });
-  if (!patch.rulesHash) throw new Error('rules were not frozen');
-  return patch.rulesHash;
 }

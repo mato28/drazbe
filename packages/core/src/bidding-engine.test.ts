@@ -687,7 +687,7 @@ describe('hash chain verification', () => {
     expect(v?.headHash).toBe(last.hash);
     expect(await verifyAuction(h.ctx, randomUUID())).toBeNull();
 
-    // Rules were frozen when the auction went live; every bid is version 2 and commits to them.
+    // Rules were frozen when the auction went live; every bid commits to them.
     const auction = await f.reload();
     expect(auction.rulesHash).toMatch(/^[0-9a-f]{64}$/);
     expect(JSON.parse(auction.rulesSnapshot ?? '{}')).toMatchObject({
@@ -695,7 +695,7 @@ describe('hash chain verification', () => {
       type: 'ASCENDING',
       startingPriceCents: auction.startingPriceCents.toString(),
     });
-    expect(last.hashVersion).toBe(2);
+    expect(last.hashVersion).toBe(1);
     expect(v).toMatchObject({ rulesChecked: true, attempts: { valid: true, count: 2 } });
     const refused = await domainError(bid(f.bidders[0]!.actor, f.auction.id, 1n));
     expect(refused.code).toBe('VALIDATION');

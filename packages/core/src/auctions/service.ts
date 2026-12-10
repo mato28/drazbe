@@ -3,6 +3,7 @@ import { type AuctionInput } from '@domik/shared';
 import { auditSnapshot } from '../audit';
 import { type Actor, type ServiceContext } from '../context';
 import { DomainError, hasErrors, validationError } from '../errors';
+import { recordEvidence } from '../evidence/events';
 import { notifyNewAuction } from '../notifications/bidder-alerts';
 import { settleAuction } from '../post-auction/settlement';
 import { requireOwnAuction, requireOwnLot, requireTrustee } from '../trustee/access';
@@ -249,6 +250,21 @@ async function close(
       after: { status: row.status, reason, closedAt: now.toISOString() },
       at: now,
     });
+    // A published auction is public: the trustee's stop or cancel is time-stamped.
+    if (row.publishedAt !== null) {
+      await recordEvidence(
+        tx,
+        row,
+        'TRUSTEE_ACTION',
+        {
+          action: action === 'cancel' ? 'auction.cancelled' : 'auction.stopped',
+          actorUserId: actor.userId,
+          statusBefore: before.status,
+          reason,
+        },
+        now,
+      );
+    }
     // Paid deposits become refundable; registered bidders are told. A draft that was never
     // published has no bidders, no deposits and no report.
     const settled = row.publishedAt === null ? row : await settleAuction(tx, row, now, ctx.appUrl);

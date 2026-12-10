@@ -3,6 +3,7 @@ import type {
   BidAttemptWithPseudonym,
   BidWithPseudonym,
   DocumentRow,
+  Repositories,
   LotRow,
 } from '@domik/db';
 import {
@@ -17,6 +18,7 @@ import { lotSpecs } from '../lots/specs';
 import { configOf } from '../auctions/service';
 import { type X509Certificate } from 'node:crypto';
 import { verifyAuction, type AuctionVerification } from '../bidding/verify';
+import { recordEvidence } from '../evidence/events';
 import { type BidTimestampCheck } from '../timestamping/service';
 import { genesisHash } from '../bidding/hash';
 import { type ServiceContext } from '../context';
@@ -75,18 +77,33 @@ function tsaCell(t: BidTimestampCheck | undefined): string {
 
 /** One line on the chain of all bid attempts (accepted and refused) and its seals. */
 function attemptsSummary(a: AuctionVerification['attempts']): string {
-  if (a.count === 0 && a.unchained === 0) return 'Ni poskusov';
-  const parts = [
+  if (a.count === 0) return 'Ni poskusov';
+  return [
     `${String(a.count)} poskusov v verigi${a.valid ? ', brez napak' : ', NAPAKA'}`,
-    a.count === 0
-      ? null
-      : a.sealedUpTo >= a.headSeq
-        ? `zapečateno s časovnim žigom do št. ${String(a.sealedUpTo)}${a.lastSealAt ? ` (${formatTimestamp(a.lastSealAt)})` : ''}`
-        : `zapečateno do št. ${String(a.sealedUpTo)} od ${String(a.headSeq)}`,
-    a.unchained > 0 ? `${String(a.unchained)} starejših poskusov izven verige` : null,
+    a.sealedUpTo >= a.headSeq
+      ? `zapečateno s časovnim žigom do št. ${String(a.sealedUpTo)}${a.lastSealAt ? ` (${formatTimestamp(a.lastSealAt)})` : ''}`
+      : `zapečateno do št. ${String(a.sealedUpTo)} od ${String(a.headSeq)}`,
     `končna vrednost ${a.headHash}`,
-  ];
-  return parts.filter((p): p is string => p !== null).join('; ');
+  ].join('; ');
+}
+
+const EVENT_LABEL: Record<string, string> = {
+  AUCTION_STARTED: 'začetek in pravila',
+  PHASE_CLOSED: 'zaključek faze',
+  TRUSTEE_ACTION: 'ukrep upravitelja',
+  REPORT_SEALED: 'zapisnik',
+};
+
+/** Time-stamped auction events (start, close, trustee action), with the TSA time of each. */
+function eventsSummary(events: AuctionVerification['events']): string {
+  if (events.length === 0) return '—';
+  return events
+    .map((e) => {
+      const label = EVENT_LABEL[e.kind] ?? e.kind;
+      if (e.status === 'VALID' && e.genTime) return `${label}: ${formatTimestamp(e.genTime)}`;
+      return `${label}: ${e.status === 'PENDING' ? 'brez žiga' : 'NEVELJAVEN ŽIG'}`;
+    })
+    .join('; ');
 }
 
 /** Trusted time-stamps: who issued them, coverage, and how anyone can re-check them. */
@@ -365,9 +382,10 @@ export function buildAuctionReport(d: AuctionReportData, withIdentities: boolean
           'Pravila dražbe',
           d.verification.rulesHash
             ? `Zamrznjena ob začetku, SHA-256 ${d.verification.rulesHash}${d.verification.rulesChecked ? '; vse ponudbe ustrezajo pravilom' : ''}`
-            : 'Niso zamrznjena (dražba se je začela pred uvedbo zamrznitve)',
+            : '—',
         ],
         ['Dnevnik poskusov', attemptsSummary(d.verification.attempts)],
+        ['Časovni žigi dogodkov', eventsSummary(d.verification.events)],
       ],
     },
     {
@@ -471,23 +489,44 @@ export async function generateAuctionReports(
   const { attempts } = data.verification;
   const pending =
     data.verification.timestamps.some((t) => t.status === 'PENDING') ||
-    attempts.sealedUpTo < attempts.headSeq;
+    attempts.sealedUpTo < attempts.headSeq ||
+    data.verification.events.some((e) => e.status === 'PENDING');
   if (pending && ctx.clock.now().getTime() < waitUntil) return null; // retried by the worker
 
   const number = String(data.auction.number);
-  const store = async (withIdentities: boolean) =>
-    storeGeneratedDocument(ctx, null, {
-      ownerType: 'AUCTION',
-      ownerId: auctionId,
-      kind: withIdentities ? 'AUCTION_REPORT' : 'AUCTION_REPORT_PUBLIC',
-      filename: `zapisnik-drazba-${number}${withIdentities ? '' : '-javni'}.pdf`,
-      bytes: await ctx.pdf.render(buildAuctionReport(data, withIdentities)),
-      mime: 'application/pdf',
-      extension: 'pdf',
-      keyPrefix: `auctions/${auctionId}`,
-    });
-  // Public first: the full report's existence marks the job as done.
+  const store = async (
+    withIdentities: boolean,
+    afterInsert?: (repos: Repositories, doc: DocumentRow) => Promise<void>,
+  ) =>
+    storeGeneratedDocument(
+      ctx,
+      null,
+      {
+        ownerType: 'AUCTION',
+        ownerId: auctionId,
+        kind: withIdentities ? 'AUCTION_REPORT' : 'AUCTION_REPORT_PUBLIC',
+        filename: `zapisnik-drazba-${number}${withIdentities ? '' : '-javni'}.pdf`,
+        bytes: await ctx.pdf.render(buildAuctionReport(data, withIdentities)),
+        mime: 'application/pdf',
+        extension: 'pdf',
+        keyPrefix: `auctions/${auctionId}`,
+      },
+      afterInsert,
+    );
+  // Public first: the full report's existence marks the job as done. Stored together with the
+  // full report: the evidence record that has both PDFs (by SHA-256) time-stamped.
   const pub = await store(false);
-  const full = await store(true);
+  const full = await store(true, async (repos, doc) => {
+    await recordEvidence(
+      repos,
+      data.auction,
+      'REPORT_SEALED',
+      {
+        fullReport: { documentId: doc.id, sha256: doc.sha256 },
+        publicReport: { documentId: pub.id, sha256: pub.sha256 },
+      },
+      ctx.clock.now(),
+    );
+  });
   return { full, public: pub };
 }

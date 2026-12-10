@@ -43,10 +43,7 @@ export const bids = pgTable(
     tsaToken: text(),
     /** Client-generated key; a repeated submit with the same key returns the original bid. */
     idempotencyKey: uuid(),
-    /**
-     * Format of the hashed text: 1 = `prevHash|auctionId|pseudonym|amount|time|seq` (bids before
-     * 2026-12-10), 2 = canonical JSON incl. kind, registration and the frozen rules' hash.
-     */
+    /** Format of the hashed text (docs/evidence-format.md). 1 = the only format so far. */
     hashVersion: smallint().notNull(),
   },
   (t) => [
@@ -58,6 +55,7 @@ export const bids = pgTable(
       .on(t.serverTime)
       .where(sql`${t.tsaToken} IS NULL`),
     check('bids_seq_positive', sql`${t.seq} > 0`),
+    check('bids_hash_version_known', sql`${t.hashVersion} = 1`),
     check('bids_amount_positive', sql`${t.amountCents} > 0`),
     check('bids_hash_hex', sql`${t.hash} ~ '^[0-9a-f]{64}$' AND ${t.prevHash} ~ '^[0-9a-f]{64}$'`),
   ],
@@ -95,17 +93,18 @@ export const bidAttempts = pgTable(
     ipAddress: text(),
     userAgent: text(),
     idempotencyKey: uuid(),
-    /**
-     * Hash chain per auction, like bids (DB trigger enforces continuity). NULL only on attempts
-     * recorded before the chain existed (2026-12-10).
-     */
-    seq: integer(),
-    prevHash: char({ length: 64 }),
-    hash: char({ length: 64 }).unique(),
+    /** Hash chain per auction, like bids (DB trigger enforces continuity). */
+    seq: integer().notNull(),
+    prevHash: char({ length: 64 }).notNull(),
+    hash: char({ length: 64 }).notNull().unique(),
   },
   (t) => [
     index().on(t.auctionId, t.receivedAt),
     unique('bid_attempts_auction_seq_unique').on(t.auctionId, t.seq),
+    check(
+      'bid_attempts_hash_hex',
+      sql`${t.hash} ~ '^[0-9a-f]{64}$' AND ${t.prevHash} ~ '^[0-9a-f]{64}$'`,
+    ),
     check(
       'bid_attempts_outcome_consistent',
       sql`(${t.outcome} = 'ACCEPTED') = (${t.bidId} IS NOT NULL)`,
@@ -134,6 +133,41 @@ export const bidAttemptSeals = pgTable(
     sealedAt: tstz().notNull(),
   },
   (t) => [unique('bid_attempt_seals_auction_seq_unique').on(t.auctionId, t.upToSeq)],
+);
+
+/**
+ * Trusted time-stamps of auction events (court evidence): the start with the frozen rules, each
+ * close (pre-emption opened, ended, unsuccessful), a trustee's stop or cancel, and the sealed
+ * report. `subject` is the exact canonical JSON that is time-stamped (docs/evidence-format.md);
+ * it names the bid and attempt chain heads at that moment. Insert-only; the worker attaches
+ * `tsa_token` exactly once.
+ */
+export const evidenceStamps = pgTable(
+  'evidence_stamps',
+  {
+    id: id(),
+    auctionId: uuid()
+      .notNull()
+      .references(() => auctions.id, { onDelete: 'restrict' }),
+    /** 1-based, gapless per auction. */
+    seq: integer().notNull(),
+    kind: text().notNull(),
+    subject: text().notNull(),
+    /** sha256(subject); the time-stamp covers exactly these 32 bytes. */
+    subjectHash: char({ length: 64 }).notNull().unique(),
+    tsaToken: text(),
+    createdAt: tstz().notNull(),
+  },
+  (t) => [
+    unique('evidence_stamps_auction_seq_unique').on(t.auctionId, t.seq),
+    index('evidence_stamps_missing_tsa_idx')
+      .on(t.createdAt)
+      .where(sql`${t.tsaToken} IS NULL`),
+    check(
+      'evidence_stamps_kind',
+      sql`${t.kind} IN ('AUCTION_STARTED', 'PHASE_CLOSED', 'TRUSTEE_ACTION', 'REPORT_SEALED')`,
+    ),
+  ],
 );
 
 export const auditLog = pgTable(

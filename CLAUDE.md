@@ -93,14 +93,16 @@ UI language: **Slovenian**. Code, comments, commits: **English**.
 
 - `bids` table is append-only (DB trigger blocks UPDATE/DELETE).
 - Each bid stores `hash = sha256(canonical JSON of {prevHash, auctionId, seq, registrationId, pseudonym,
-kind, amountCents, serverTime, rulesHash, v: 2})` (format 1, bids before 2026-12-10:
-  `prevHash|auctionId|pseudonym|amountCents|serverTimeISO|seq`). Genesis prevHash = sha256(auctionId).
+kind, amountCents, serverTime, rulesHash, v: 1})`. Genesis prevHash = sha256(auctionId). One format
+  only (no records predate it; migration 0015 refuses a database with bidding history).
   Any gap/tamper is detectable by re-verification. Exact format: `docs/evidence-format.md` — keep it
   in sync with any change.
 - Auction rules are frozen at start (`rules_snapshot`, canonical JSON; `rules_hash` immutable, DB
   trigger); every bid commits to `rulesHash`, and verification replays every bid against the snapshot.
 - `bid_attempts` (every accepted/refused attempt) is its own hash chain per auction; the worker seals
   its head with a TSA time-stamp (`bid_attempt_seals`).
+- `evidence_stamps`: auction events time-stamped on their own — start (frozen rules), each phase
+  close (right after the deciding bid, with all attempts), trustee stop/cancel, sealed report PDFs.
 - `audit_log` for every state change (actor, action, before/after, timestamp). Append-only.
 - Bid placement runs in ONE transaction with `SELECT ... FOR UPDATE` on the auction row.
 - Timestamping (qualified TSA) is an async worker job behind an interface `TimestampProvider`

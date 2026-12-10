@@ -17,7 +17,6 @@ import {
 } from './attempts';
 import { notifyOutbid } from '../notifications/bidder-alerts';
 import { assertEligible } from './eligibility';
-import { ensureRulesFrozen } from '../auctions/frozen-rules';
 import { BID_HASH_VERSION, bidHash, genesisHash } from './hash';
 import {
   bidAmountError,
@@ -118,7 +117,9 @@ async function appendBid(
   serverTime: Date,
   idempotencyKey: string,
 ) {
-  const rulesHash = await ensureRulesFrozen(tx, auction, serverTime);
+  // Frozen when the auction went LIVE (DB: no bids without frozen rules).
+  const { rulesHash } = auction;
+  if (rulesHash === null) throw new Error(`auction ${auction.id} has no frozen rules`);
   const last = await tx.bids.findLast(auction.id);
   const seq = (last?.seq ?? 0) + 1;
   const prevHash = last?.hash ?? genesisHash(auction.id);

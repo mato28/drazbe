@@ -13,6 +13,7 @@ import {
   runSaleReminders,
   systemClock,
   sealAttemptChains,
+  timestampEvidenceStamps,
   timestampPendingBids,
 } from '@domik/core';
 import { renderDocumentPdf } from '@domik/pdf';
@@ -110,13 +111,16 @@ const stopTimestamps =
   config.TSA_PROVIDER === 'none'
     ? () => Promise.resolve()
     : await startTimestampLoop({
-        // Bids first (each gets its own token), then the heads of the attempt chains.
+        // Bids first (each gets its own token), then the attempt chain heads, then the auction
+        // events (start, close, trustee action, sealed report).
         pass: async () => {
           const job = { ...clockCtx, timestamps };
           const bids = await timestampPendingBids(job, { limit: TIMESTAMP_BATCH });
           if (bids.error) return bids;
           const seals = await sealAttemptChains(job, { limit: TIMESTAMP_BATCH });
-          return { stamped: bids.stamped + seals.stamped, error: seals.error };
+          if (seals.error) return { stamped: bids.stamped + seals.stamped, error: seals.error };
+          const events = await timestampEvidenceStamps(job, { limit: TIMESTAMP_BATCH });
+          return { stamped: bids.stamped + seals.stamped + events.stamped, error: events.error };
         },
         batchSize: TIMESTAMP_BATCH,
         intervalMs: config.WORKER_TIMESTAMP_INTERVAL_MS,

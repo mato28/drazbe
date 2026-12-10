@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
+import * as auctionService from './auctions/service';
 import { advanceAuction } from './bidding/clock';
 import { placeBid } from './bidding/engine';
 import { verifyAuction } from './bidding/verify';
@@ -12,7 +13,11 @@ import { liveAuction, type LiveFixture } from './testing/bidding';
 import { ascendingInput, createHarness, type Harness } from './testing/harness';
 import { issueTestToken, TestTimestampProvider, testTsaTrust } from './testing/test-tsa';
 import { exportBidEvidence } from './timestamping/evidence';
-import { sealAttemptChains, timestampPendingBids } from './timestamping/service';
+import {
+  sealAttemptChains,
+  timestampEvidenceStamps,
+  timestampPendingBids,
+} from './timestamping/service';
 
 let h: Harness;
 let tsa: TestTimestampProvider;
@@ -30,6 +35,7 @@ const START = new Date('2030-01-10T09:00:00Z');
 const END = new Date('2030-01-10T10:00:00Z');
 const job = () => timestampPendingBids({ ...h.ctx, timestamps: tsa }, { limit: 500 });
 const seal = () => sealAttemptChains({ ...h.ctx, timestamps: tsa }, { limit: 500 });
+const stampEvents = () => timestampEvidenceStamps({ ...h.ctx, timestamps: tsa }, { limit: 500 });
 
 /** Two bids one minute apart, auction still running. */
 async function auctionWithBids(): Promise<LiveFixture> {
@@ -169,6 +175,7 @@ describe('evidence export', () => {
     }).catch(() => undefined);
     await job();
     expect((await seal()).error).toBeNull();
+    expect((await stampEvents()).error).toBeNull();
     const files = (await exportBidEvidence(h.ctx, f.auction.id, testTsaTrust()))!;
     const dir = mkdtempSync(join(tmpdir(), 'domik-evidence-'));
     const tsVerify = (data: string, token: string) =>
@@ -210,6 +217,13 @@ describe('evidence export', () => {
         'Verification: OK',
       );
       expect(readFileSync(join(dir, 'attempts/attempt-0003.json'), 'utf8')).toContain('REFUSED');
+      // The start is time-stamped with the frozen rules.
+      expect(tsVerify('events/event-0001.json', 'events/event-0001.tst')).toContain(
+        'Verification: OK',
+      );
+      expect(readFileSync(join(dir, 'events/event-0001.json'), 'utf8')).toContain(
+        `"rulesHash":"${second.rulesHash}"`,
+      );
       if (hasPython) {
         expect(execFileSync('python3', [join(dir, 'preveri.py'), dir]).toString()).toContain('OK');
       }
@@ -263,6 +277,7 @@ describe('auction report and time-stamps', () => {
 
     await job();
     await seal();
+    await stampEvents();
     const reports = await generateAuctionReports(reportCtx(), f.auction.id);
     expect(reports?.full.kind).toBe('AUCTION_REPORT');
     const content = JSON.stringify(h.pdf.rendered.at(-1));
@@ -278,6 +293,7 @@ describe('auction report and time-stamps', () => {
     await job();
     expect(await generateAuctionReports(reportCtx(), f.auction.id)).toBeNull();
     await seal();
+    await stampEvents();
     expect(await generateAuctionReports(reportCtx(), f.auction.id)).not.toBeNull();
     const content = JSON.stringify(h.pdf.rendered.at(-1));
     expect(content).toContain('vse ponudbe ustrezajo pravilom');
@@ -294,5 +310,95 @@ describe('auction report and time-stamps', () => {
     const content = JSON.stringify(h.pdf.rendered.at(-1));
     expect(content).toContain('manjka');
     expect(content).toContain('brez žiga: 2');
+  });
+});
+
+describe('time-stamped auction events', () => {
+  const kinds = async (id: string) =>
+    (await h.ctx.uow.repos.evidenceStamps.listByAuction(id)).map((e) => e.kind);
+
+  it('stamps the start with the frozen rules and the close right after the deciding bid', async () => {
+    const f = await auctionWithBids();
+    const [start] = await h.ctx.uow.repos.evidenceStamps.listByAuction(f.auction.id);
+    const auction = await f.reload();
+    expect(JSON.parse(start!.subject)).toMatchObject({
+      kind: 'AUCTION_STARTED',
+      status: 'LIVE',
+      rulesHash: auction.rulesHash,
+      bids: { seq: 0 },
+      attempts: { seq: 0 },
+    });
+
+    // A refused attempt just before the end is inside the closing event.
+    h.clock.set(new Date(END.getTime() - 1_000));
+    await placeBid(h.ctx, f.bidders[0]!.actor, f.auction.id, {
+      amountCents: 1n,
+      idempotencyKey: randomUUID(),
+    }).catch(() => undefined);
+    h.clock.set(END);
+    await advanceAuction(h.ctx, f.auction.id);
+    const events = await h.ctx.uow.repos.evidenceStamps.listByAuction(f.auction.id);
+    expect(events.map((e) => e.kind)).toEqual(['AUCTION_STARTED', 'PHASE_CLOSED']);
+    const lastBid = (await bidsOf(f.auction.id)).at(-1)!;
+    expect(JSON.parse(events[1]!.subject)).toMatchObject({
+      status: 'ENDED',
+      at: END.toISOString(),
+      bids: { seq: 2, hash: lastBid.hash },
+      attempts: { seq: 3 },
+      details: { priceCents: '11000000' },
+    });
+
+    // Until stamped they are pending; then each verifies against its subject and the chains.
+    expect((await verifyAuction(h.ctx, f.auction.id))!.events.map((e) => e.status)).toEqual([
+      'PENDING',
+      'PENDING',
+    ]);
+    expect((await stampEvents()).stamped).toBeGreaterThanOrEqual(2);
+    const v = (await verifyAuction({ ...h.ctx, timestampTrust: testTsaTrust() }, f.auction.id))!;
+    expect(v.events.map((e) => e.status)).toEqual(['VALID', 'VALID']);
+    expect(v.valid).toBe(true);
+  });
+
+  it('stamps a trustee stop, and the sealed report by the SHA-256 of both PDFs', async () => {
+    const f = await auctionWithBids();
+    await auctionService.stopAuction(h.ctx, f.trustee, f.auction.id, 'Ustavljeno zaradi napake.');
+    expect(await kinds(f.auction.id)).toEqual(['AUCTION_STARTED', 'TRUSTEE_ACTION']);
+    const [, stop] = await h.ctx.uow.repos.evidenceStamps.listByAuction(f.auction.id);
+    expect(JSON.parse(stop!.subject)).toMatchObject({
+      details: {
+        action: 'auction.stopped',
+        actorUserId: f.trustee.userId,
+        reason: 'Ustavljeno zaradi napake.',
+        statusBefore: 'LIVE',
+      },
+      bids: { seq: 2 },
+    });
+
+    await job();
+    await seal();
+    await stampEvents();
+    const reports = await generateAuctionReports({ ...h.ctx, timestampWaitSec: 600 }, f.auction.id);
+    expect(reports).not.toBeNull();
+    const events = await h.ctx.uow.repos.evidenceStamps.listByAuction(f.auction.id);
+    expect(events.at(-1)?.kind).toBe('REPORT_SEALED');
+    expect(JSON.parse(events.at(-1)!.subject)).toMatchObject({
+      details: {
+        fullReport: { documentId: reports!.full.id, sha256: reports!.full.sha256 },
+        publicReport: { documentId: reports!.public.id, sha256: reports!.public.sha256 },
+      },
+    });
+  });
+
+  it('the database refuses a subject whose hash does not match', async () => {
+    const f = await auctionWithBids();
+    await expect(
+      h.ctx.uow.repos.evidenceStamps.append({
+        auctionId: f.auction.id,
+        kind: 'PHASE_CLOSED',
+        subject: '{"v":1}',
+        subjectHash: '0'.repeat(64),
+        createdAt: new Date(),
+      }),
+    ).rejects.toThrow();
   });
 });

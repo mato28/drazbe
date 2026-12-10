@@ -16,7 +16,7 @@ const RULES_HASH = 'a'.repeat(64);
 const REG = (n: number) => `00000000-0000-4000-8000-00000000000${String(n)}`;
 const sha = (s: string) => createHash('sha256').update(s, 'utf8').digest('hex');
 
-function chain(n: number, version = 2): ChainBid[] {
+function chain(n: number, version = 1): ChainBid[] {
   const out: ChainBid[] = [];
   let prev = genesisHash(AUCTION);
   for (let seq = 1; seq <= n; seq++) {
@@ -52,20 +52,13 @@ describe('bid hash chain', () => {
     expect(genesisHash(AUCTION)).toBe(sha(AUCTION));
   });
 
-  it('version 1: sha256(prevHash|auctionId|pseudonym|amountCents|serverTimeISO|seq)', () => {
-    const [b] = chain(1, 1);
-    expect(b?.hash).toBe(
-      sha(`${genesisHash(AUCTION)}|${AUCTION}|Dražitelj 2|10100000|2030-01-10T09:00:01.000Z|1`),
-    );
-  });
-
-  it('version 2: sha256 of the documented canonical JSON', () => {
+  it('hash is sha256 of the documented canonical JSON', () => {
     const [b] = chain(1);
     const text =
       `{"amountCents":"10100000","auctionId":"${AUCTION}","kind":"BID",` +
       `"prevHash":"${genesisHash(AUCTION)}","pseudonym":"Dražitelj 2",` +
       `"registrationId":"${REG(2)}","rulesHash":"${RULES_HASH}","seq":1,` +
-      `"serverTime":"2030-01-10T09:00:01.000Z","v":2}`;
+      `"serverTime":"2030-01-10T09:00:01.000Z","v":1}`;
     expect(b && bidHashPreimage(b, RULES_HASH)).toBe(text);
     expect(b?.hash).toBe(sha(text));
   });
@@ -110,12 +103,12 @@ describe('bid hash chain', () => {
     ]);
   });
 
-  it('detects a deleted bid and a downgrade to version 1', () => {
+  it('detects a deleted bid and an unknown format', () => {
     const bids = chain(4);
     bids.splice(1, 1);
     expect(verifyBidChain(AUCTION, bids, RULES_HASH).problems.map((p) => p.seq)).toContain(3);
-    const v1after = [...chain(1), ...chain(2, 1).slice(1)];
-    expect(verifyBidChain(AUCTION, v1after, RULES_HASH).valid).toBe(false);
+    const other = chain(2).map((b) => ({ ...b, hashVersion: 2 }));
+    expect(verifyBidChain(AUCTION, other, RULES_HASH).problems[0]?.problem).toMatch(/unknown/);
   });
 });
 

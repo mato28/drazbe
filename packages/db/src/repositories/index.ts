@@ -8,6 +8,7 @@ import { bidAttemptsRepository } from './bid-attempts';
 import { bidsRepository } from './bids';
 import { documentSignaturesRepository } from './document-signatures';
 import { documentsRepository } from './documents';
+import { evidenceStampsRepository } from './evidence-stamps';
 import { insolvencyCasesRepository } from './insolvency-cases';
 import { locksRepository } from './locks';
 import { lotsRepository } from './lots';
@@ -31,6 +32,7 @@ export function createRepositories(db: Executor) {
     bids: bidsRepository(db),
     bidAttempts: bidAttemptsRepository(db),
     auditLog: auditLogRepository(db),
+    evidenceStamps: evidenceStampsRepository(db),
     notificationsOutbox: notificationsOutboxRepository(db),
     publicAuctions: publicAuctionsRepository(db),
     auctionEvents: auctionEventsRepository(db),
@@ -71,6 +73,7 @@ export * from './bid-attempts';
 export * from './bids';
 export * from './document-signatures';
 export * from './documents';
+export * from './evidence-stamps';
 export * from './insolvency-cases';
 export * from './locks';
 export * from './lots';

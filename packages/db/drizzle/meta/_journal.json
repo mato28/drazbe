@@ -110,8 +110,15 @@
     {
       "idx": 15,
       "version": "7",
-      "when": 1796909548807,
-      "tag": "0015_evidence_chain_v2",
+      "when": 1796910604118,
+      "tag": "0015_evidence_chain",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796910883957,
+      "tag": "0016_evidence_stamps",
       "breakpoints": true
     }
   ]

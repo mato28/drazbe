@@ -1,5 +1,5 @@
 {
-  "id": "7cb283a7-f0e4-49e5-b29b-288ad97a820c",
+  "id": "73394747-51f1-4758-b5f0-82a021559699",
   "prevId": "f96f00e2-a370-45e3-8fc0-60678597074c",
   "version": "7",
   "dialect": "postgresql",
@@ -1003,6 +1003,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "auctions_rules_frozen_once_started": {
+          "name": "auctions_rules_frozen_once_started",
+          "value": "\"auctions\".\"status\" IN ('DRAFT', 'PUBLISHED', 'REGISTRATION_CLOSED', 'CANCELLED') OR \"auctions\".\"rules_hash\" IS NOT NULL"
+        },
         "auctions_starting_price_positive": {
           "name": "auctions_starting_price_positive",
           "value": "\"auctions\".\"starting_price_cents\" > 0"
@@ -2296,19 +2300,19 @@
           "name": "seq",
           "type": "integer",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "prev_hash": {
           "name": "prev_hash",
           "type": "char(64)",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "hash": {
           "name": "hash",
           "type": "char(64)",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         }
       },
       "indexes": {
@@ -2408,6 +2412,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "bid_attempts_hash_hex": {
+          "name": "bid_attempts_hash_hex",
+          "value": "\"bid_attempts\".\"hash\" ~ '^[0-9a-f]{64}$' AND \"bid_attempts\".\"prev_hash\" ~ '^[0-9a-f]{64}$'"
+        },
         "bid_attempts_outcome_consistent": {
           "name": "bid_attempts_outcome_consistent",
           "value": "(\"bid_attempts\".\"outcome\" = 'ACCEPTED') = (\"bid_attempts\".\"bid_id\" IS NOT NULL)"
@@ -2588,6 +2596,10 @@
         "bids_seq_positive": {
           "name": "bids_seq_positive",
           "value": "\"bids\".\"seq\" > 0"
+        },
+        "bids_hash_version_known": {
+          "name": "bids_hash_version_known",
+          "value": "\"bids\".\"hash_version\" = 1"
         },
         "bids_amount_positive": {
           "name": "bids_amount_positive",

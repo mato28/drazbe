@@ -90,10 +90,7 @@ export function attemptLink(record: AttemptData) {
 
 export interface AttemptChainVerification {
   valid: boolean;
-  /** Chained attempts. */
   count: number;
-  /** Attempts recorded before the chain existed (not covered). */
-  unchained: number;
   headSeq: number;
   headHash: string;
   /** Highest attempt covered by a valid time-stamp seal (0 = none). */
@@ -109,25 +106,23 @@ export function verifyAttemptChain(
   trustAnchors: readonly X509Certificate[],
 ): AttemptChainVerification {
   const problems: ChainProblem[] = [];
-  const chained = attempts
-    .filter((a) => a.seq !== null)
-    .sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
+  const chained = [...attempts].sort((a, b) => a.seq - b.seq);
   const hashBySeq = new Map<number, string>();
   let prev = attemptsGenesisHash(auctionId);
   chained.forEach((a, i) => {
-    const seq = a.seq ?? 0;
+    const { seq } = a;
     if (seq !== i + 1)
       problems.push({ seq, problem: `expected attempt ${String(i + 1)} (gap or duplicate)` });
     if (a.prevHash !== prev)
       problems.push({ seq, problem: 'attempt prevHash does not match the previous attempt' });
     if (
       a.auctionId !== auctionId ||
-      sha256Hex(attemptHashPreimage(a, seq, a.prevHash ?? '')) !== a.hash
+      sha256Hex(attemptHashPreimage(a, seq, a.prevHash)) !== a.hash
     ) {
       problems.push({ seq, problem: 'attempt hash does not match the attempt data' });
     }
-    hashBySeq.set(seq, a.hash ?? '');
-    prev = a.hash ?? '';
+    hashBySeq.set(seq, a.hash);
+    prev = a.hash;
   });
 
   let sealedUpTo = 0;
@@ -155,7 +150,6 @@ export function verifyAttemptChain(
   return {
     valid: problems.length === 0,
     count: chained.length,
-    unchained: attempts.length - chained.length,
     headSeq: chained.length,
     headHash: prev,
     sealedUpTo,

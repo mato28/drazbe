@@ -1,4 +1,4 @@
-# Evidence format: bid log, attempt log, frozen rules
+# Evidence format: bid log, attempt log, frozen rules, auction events
 
 This is the exact specification of what Slobid hashes and time-stamps for every auction, so an
 independent expert can recompute everything without the platform's code. The evidence package
@@ -7,7 +7,11 @@ independent expert can recompute everything without the platform's code. The evi
 
 Code: `packages/core/src/evidence/canonical.ts`, `packages/core/src/bidding/hash.ts`,
 `packages/core/src/bidding/attempt-chain.ts`, `packages/core/src/auctions/frozen-rules.ts`,
-`packages/core/src/bidding/rule-check.ts`. DB triggers: `packages/db/drizzle/0001_*`, `0015_*`.
+`packages/core/src/bidding/rule-check.ts`, `packages/core/src/evidence/events.ts`. DB triggers:
+`packages/db/drizzle/0001_*`, `0015_*`, `0016_*`.
+
+There is one format of each record, version 1. Migration 0015 refuses a database that already
+holds bids, attempts or started auctions, so no record in any other format can exist.
 
 ## 1. Conventions
 
@@ -76,7 +80,7 @@ price    = max(startingPrice − step × priceDecrement, floorPrice)    if step 
 text); for every later bid it is the hash of the bid before it. The DB enforces seq and
 `prevHash` on insert, and blocks UPDATE and DELETE.
 
-**Format 2** (`hash_version = 2`, all bids from 2026-12-10) is canonical JSON:
+`text` is canonical JSON (`hash_version = 1`):
 
 ```json
 {
@@ -89,7 +93,7 @@ text); for every later bid it is the hash of the bid before it. The DB enforces 
   "rulesHash": "…",
   "seq": 1,
   "serverTime": "2030-01-10T09:04:30.000Z",
-  "v": 2
+  "v": 1
 }
 ```
 
@@ -99,10 +103,7 @@ text); for every later bid it is the hash of the bid before it. The DB enforces 
   to the person; other bidders only ever see the pseudonym.
 - `rulesHash` is the sha256 of the frozen rules (section 2).
 
-**Format 1** (`hash_version = 1`, bids stored before 2026-12-10) is these fields joined with `|`:
-`prevHash|auctionId|pseudonym|amountCents|serverTimeISO|seq`. No field can contain `|`: the
-pseudonym is generated ("Dražitelj N"), and the other fields are hex, a UUID, digits or ISO
-time. A format 1 bid can never follow a format 2 bid.
+The DB refuses a bid on an auction whose rules are not frozen.
 
 **Time-stamp:** each bid gets an RFC 3161 token over its hash (`bids/bid-NNNN.tst`). The token
 proves that the bid existed, unchanged, no later than the TSA's time. Server time may be at most
@@ -139,7 +140,6 @@ trigger on insert; UPDATE and DELETE are blocked.
 
 - An accepted attempt names its bid (`bidId`).
 - `reason` is the exact message the bidder was shown.
-- Attempts recorded before 2026-12-10 have no `seq` and are outside the chain.
 
 **Seals** (`bid_attempt_seals`, `attempts/seal-NNNN.tst`): the worker time-stamps the newest
 attempt's hash, the head of the chain, whenever there are new attempts. This happens within
@@ -147,7 +147,53 @@ seconds, and also after the last bid. Each attempt contains the hash of the one 
 token over attempt NNNN covers attempts 1…NNNN. The auction report (zapisnik) waits for the seal
 of the whole chain.
 
-## 5. What the verifier checks
+## 5. Auction events (`evidence_stamps`, `events/event-NNNN.json`)
+
+Some moments get their own time-stamp, recorded in the same transaction as the event (holding
+the auction row lock), so the chain heads named in it are exactly those at that moment:
+
+| `kind`            | When                                                                           | Proves                                                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `AUCTION_STARTED` | the auction goes LIVE and its rules are frozen                                 | when the clock started; the descending price schedule runs from here                                                         |
+| `PHASE_CLOSED`    | the main phase or pre-emption closes (pre-emption opened, ENDED, UNSUCCESSFUL) | who won at what price, and every attempt up to then (a refused one included): nobody accepted or bid earlier and was ignored |
+| `TRUSTEE_ACTION`  | the trustee stops or cancels a published auction                               | who did it, why, and in which state                                                                                          |
+| `REPORT_SEALED`   | the auction report (zapisnik) is stored                                        | the SHA-256 of both report PDFs (full and public)                                                                            |
+
+`subject` (the file `events/event-NNNN.json`) is canonical JSON:
+
+```json
+{
+  "at": "2030-01-10T10:00:00.000Z",
+  "attempts": { "hash": "…", "seq": 7 },
+  "auctionId": "…",
+  "bids": { "hash": "…", "seq": 5 },
+  "details": {
+    "priceCents": "12000000",
+    "winnerPseudonym": "Dražitelj 3",
+    "winnerRegistrationId": "…"
+  },
+  "kind": "PHASE_CLOSED",
+  "rulesHash": "…",
+  "status": "ENDED",
+  "v": 1
+}
+```
+
+- `bids` / `attempts`: the newest record of each chain at that moment (`seq` 0 and the genesis
+  hash when there is none yet).
+- `status`: the auction's state right after the event.
+- `details` by kind: `PHASE_CLOSED` → `winnerRegistrationId`, `winnerPseudonym`, `priceCents`
+  (ENDED), `leaderRegistrationId`, `priceCents`, `preemptionEndsAt` (PREEMPTION opened) or
+  `reason` (UNSUCCESSFUL); `TRUSTEE_ACTION` → `action`, `actorUserId`, `statusBefore`, `reason`;
+  `REPORT_SEALED` → `fullReport` and `publicReport`, each `{documentId, sha256}`;
+  `AUCTION_STARTED` → `{}`.
+
+`seq` is 1, 2, … per auction. The DB checks `subject_hash = sha256(subject)` on insert, blocks
+UPDATE (except attaching the token once) and DELETE. The worker time-stamps `subject_hash`
+(`events/event-NNNN.tst`). The report waits for every event token before it is sealed; the
+`REPORT_SEALED` event is recorded with the report, so it is stamped right after.
+
+## 6. What the verifier checks
 
 `verifyAuction` (and `pnpm verify-auction`, the auction report, and `preveri.py` for the
 hash-based parts):
@@ -155,8 +201,8 @@ hash-based parts):
 1. **Bid chain:**
    - seq has no gaps;
    - every `prevHash` matches;
-   - every hash recomputes from the stored data (format 1 or 2);
-   - format 2 bids name the rules hash of the frozen rules.
+   - every hash recomputes from the stored data;
+   - every bid names the rules hash of the frozen rules.
 2. **Frozen rules:** `sha256(rules_snapshot) = rules_hash`.
 3. **Every bid replayed against the frozen rules** (never against the current auction row):
    - no bid before the start;
@@ -178,18 +224,23 @@ hash-based parts):
    against its hash.
 6. **Attempt chain:** seq has no gaps, `prevHash` matches, and every hash recomputes. The report
    states up to which attempt the chain is sealed.
+7. **Events:** each subject hashes to its stored hash and names chain heads that are really in
+   the chains; its token verifies, and the event time is not later than the TSA's time (5 s
+   leeway). A started auction must have `AUCTION_STARTED`; a closed published auction must have
+   a `PHASE_CLOSED` or `TRUSTEE_ACTION` event with its final status.
 
-## 6. Checking by hand
+## 7. Checking by hand
 
 ```sh
-python3 preveri.py .                       # both chains + the rules replay; prints OK or PROBLEMS
+python3 preveri.py .                       # both chains, events, rules replay; prints OK or PROBLEMS
 openssl dgst -sha256 bids/bid-0001.txt     # = hash in bids.tsv
 openssl ts -verify -data bids/bid-0001.txt -in bids/bid-0001.tst -token_in -CAfile tsa-roots.pem
 openssl ts -verify -data attempts/attempt-0042.json -in attempts/seal-0042.tst -token_in -CAfile tsa-roots.pem
+openssl ts -verify -data events/event-0001.json -in events/event-0001.tst -token_in -CAfile tsa-roots.pem
 openssl ts -reply -token_in -in bids/bid-0001.tst -text   # the TSA's time ("Time stamp")
 ```
 
-## 7. Known limits
+## 8. Known limits
 
 - **A DB owner can disable triggers.** Production must connect as a role that does not own the
   tables (legal-review item 3). The time-stamps still make later changes detectable: a token

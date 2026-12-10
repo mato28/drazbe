@@ -53,12 +53,17 @@ try {
     console.log(`Head hash:        ${result.headHash}`);
     console.log(`Price consistent: ${result.priceConsistent ? 'yes' : 'NO'}`);
     console.log(
-      `Frozen rules:     ${result.rulesHash ?? 'none (started before rule freezing)'}${result.rulesChecked ? ', every bid follows them' : ''}`,
+      `Frozen rules:     ${result.rulesHash ?? 'none (auction has not started)'}${result.rulesChecked ? ', every bid follows them' : ''}`,
     );
     const at = result.attempts;
     console.log(
-      `Attempts:         ${String(at.count)} chained${at.unchained ? ` (+${String(at.unchained)} older, unchained)` : ''}, sealed up to ${String(at.sealedUpTo)}${at.lastSealAt ? ` at ${at.lastSealAt.toISOString()}` : ''}`,
+      `Attempts:         ${String(at.count)}, sealed up to ${String(at.sealedUpTo)}${at.lastSealAt ? ` at ${at.lastSealAt.toISOString()}` : ''}`,
     );
+    console.log(`Events:           ${String(result.events.length)}`);
+    for (const e of result.events) {
+      const when = e.genTime ? `stamped ${e.genTime.toISOString()}` : e.status;
+      console.log(`  ${String(e.seq)} ${e.kind} at ${e.at.toISOString()}, ${when}`);
+    }
     const count = (s: string) => result.timestamps.filter((t) => t.status === s).length;
     console.log(
       `Time-stamps:      ${String(count('VALID'))} valid, ${String(count('PENDING'))} missing, ${String(count('INVALID'))} invalid`,

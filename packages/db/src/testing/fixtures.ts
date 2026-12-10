@@ -18,7 +18,12 @@ export async function dbError(promise: Promise<unknown>): Promise<string> {
 }
 
 /** Creates trustee -> case -> lot -> ascending auction -> one approved registration. */
-export async function createAuctionFixture(db: Database) {
+const RULES = '{"v":1}';
+
+export async function createAuctionFixture(
+  db: Database,
+  { frozenRules = true }: { frozenRules?: boolean } = {},
+) {
   const repos = createRepositories(db);
   const tag = randomUUID().slice(0, 8);
 
@@ -67,6 +72,8 @@ export async function createAuctionFixture(db: Database) {
     endsAt: new Date('2030-01-10T10:00:00Z'),
     registrationDeadline: new Date('2030-01-08T09:00:00Z'),
     depositCents: 1_000_000n,
+    // Bids need frozen rules (DB trigger); the content does not matter to these tests.
+    ...(frozenRules ? { rulesSnapshot: RULES, rulesHash: sha256Hex(RULES) } : {}),
   });
   const bidder = await repos.bidderProfiles.create({
     userId: bidderUser!.id,
@@ -115,7 +122,7 @@ export function chainedBid(
     amountCents,
     prevHash,
     hash: sha256Hex(`${prevHash}|${auctionId}|Dražitelj 1|${amountCents}|${seq}`),
-    hashVersion: 2,
+    hashVersion: 1,
   };
 }
 

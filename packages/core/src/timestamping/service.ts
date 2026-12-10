@@ -1,5 +1,6 @@
-import { type X509Certificate } from 'node:crypto';
-import type { BidRow } from '@domik/db';
+import { createHash, type X509Certificate } from 'node:crypto';
+import type { BidRow, EvidenceStampRow } from '@domik/db';
+import { type EvidenceSubject } from '../evidence/events';
 import { type ServiceContext } from '../context';
 import { type TimestampProvider } from './provider';
 import { verifyTimeStampToken } from './rfc3161';
@@ -92,6 +93,30 @@ export async function sealAttemptChains(
 }
 
 /**
+ * Worker job: time-stamps recorded auction events (start, close, trustee action, sealed report;
+ * see evidence/events.ts). The token covers sha256(subject).
+ */
+export async function timestampEvidenceStamps(
+  ctx: TimestampJobContext,
+  { limit = 50 }: { limit?: number } = {},
+): Promise<TimestampPass> {
+  const pending = await ctx.uow.repos.evidenceStamps.listMissingTimestamp(limit);
+  let stamped = 0;
+  for (const row of pending) {
+    let result;
+    try {
+      result = await ctx.timestamps.stamp(Buffer.from(row.subjectHash, 'hex'));
+    } catch (e) {
+      return { stamped, error: e instanceof Error ? e.message : String(e) };
+    }
+    if (!result) break; // time-stamping disabled
+    const token = Buffer.from(result.token).toString('base64');
+    if (await ctx.uow.repos.evidenceStamps.attachTsaToken(row.id, token)) stamped++;
+  }
+  return { stamped, error: null };
+}
+
+/**
  * Server time may run ahead of the TSA by at most this much. More means the server clock
  * was wrong (or the time was forged); the bid then fails verification.
  */
@@ -137,6 +162,80 @@ export function checkBidTimestamp(
     genTime: check.info?.genTime ?? null,
     tsaName: check.info?.tsaName ?? null,
     serialNumber: check.info?.serialNumber ?? null,
+    problems,
+  };
+}
+
+export interface EvidenceStampCheck {
+  seq: number;
+  kind: string;
+  at: Date;
+  status: BidTimestampStatus;
+  genTime: Date | null;
+  tsaName: string | null;
+  problems: string[];
+}
+
+/**
+ * Verifies one evidence stamp: its subject hash, that the chain heads it names are really in the
+ * chains, and its time-stamp token (the event time may not be later than the TSA time).
+ */
+export function checkEvidenceStamp(
+  row: Pick<
+    EvidenceStampRow,
+    'seq' | 'kind' | 'subject' | 'subjectHash' | 'tsaToken' | 'auctionId'
+  >,
+  chains: { bids: ReadonlyMap<number, string>; attempts: ReadonlyMap<number, string> },
+  trustAnchors: readonly X509Certificate[],
+): EvidenceStampCheck {
+  const problems: string[] = [];
+  let at = new Date(NaN);
+  if (createHash('sha256').update(row.subject, 'utf8').digest('hex') !== row.subjectHash) {
+    problems.push('subject hash does not match the subject');
+  }
+  try {
+    const subject = JSON.parse(row.subject) as EvidenceSubject;
+    at = new Date(subject.at);
+    if (subject.auctionId !== row.auctionId || subject.kind !== row.kind) {
+      problems.push('subject names another auction or kind');
+    }
+    if (chains.bids.get(subject.bids.seq) !== subject.bids.hash) {
+      problems.push(`bid chain head ${String(subject.bids.seq)} is not in the bid chain`);
+    }
+    if (chains.attempts.get(subject.attempts.seq) !== subject.attempts.hash) {
+      problems.push(
+        `attempt chain head ${String(subject.attempts.seq)} is not in the attempt chain`,
+      );
+    }
+  } catch {
+    problems.push('subject is not readable');
+  }
+  if (!row.tsaToken) {
+    return {
+      seq: row.seq,
+      kind: row.kind,
+      at,
+      status: 'PENDING',
+      genTime: null,
+      tsaName: null,
+      problems,
+    };
+  }
+  const check = verifyTimeStampToken(Buffer.from(row.tsaToken, 'base64'), {
+    digest: Buffer.from(row.subjectHash, 'hex'),
+    trustAnchors,
+  });
+  problems.push(...check.problems);
+  if (check.info && at.getTime() - check.info.genTime.getTime() > MAX_SERVER_AHEAD_MS) {
+    problems.push('event time is later than the TSA time (server clock ahead?)');
+  }
+  return {
+    seq: row.seq,
+    kind: row.kind,
+    at,
+    status: problems.length === 0 ? 'VALID' : 'INVALID',
+    genTime: check.info?.genTime ?? null,
+    tsaName: check.info?.tsaName ?? null,
     problems,
   };
 }

@@ -1,3 +1,4 @@
+import { freezeRulesPatch } from '../auctions/frozen-rules';
 import { randomUUID } from 'node:crypto';
 import { createDb, createUnitOfWork, type DbHandle, schema } from '@domik/db';
 import { type AuctionInput, type CaseInput, type LotInput } from '@domik/shared';
@@ -199,3 +200,10 @@ export async function domainError(promise: Promise<unknown>): Promise<DomainErro
 
 export const PDF_BYTES = new TextEncoder().encode('%PDF-1.7\n%test document\n');
 export const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+
+/** Shortcut for the worker's start: LIVE with the rules frozen (as `startAuction` does). */
+export async function markLive(h: Pick<Harness, 'ctx'>, auctionId: string): Promise<void> {
+  const row = await h.ctx.uow.repos.auctions.findById(auctionId);
+  if (!row) throw new Error(`auction ${auctionId} not found`);
+  await h.ctx.uow.repos.auctions.update(auctionId, { status: 'LIVE', ...freezeRulesPatch(row) });
+}

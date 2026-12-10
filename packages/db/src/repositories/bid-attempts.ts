@@ -47,8 +47,7 @@ export function bidAttemptsRepository(db: Executor) {
           .where(and(eq(bidAttempts.auctionId, data.auctionId), isNotNull(bidAttempts.seq)))
           .orderBy(desc(bidAttempts.seq))
           .limit(1);
-        const prev =
-          head?.seq != null && head.hash != null ? { seq: head.seq, hash: head.hash } : null;
+        const prev = head ?? null;
         return one(
           await tx
             .insert(bidAttempts)
@@ -56,6 +55,16 @@ export function bidAttemptsRepository(db: Executor) {
             .returning(),
         );
       });
+    },
+    /** Head of the auction's attempt chain (undefined: no attempts yet). */
+    async findLast(auctionId: string): Promise<BidAttemptRow | undefined> {
+      const [row] = await db
+        .select()
+        .from(bidAttempts)
+        .where(eq(bidAttempts.auctionId, auctionId))
+        .orderBy(desc(bidAttempts.seq))
+        .limit(1);
+      return row;
     },
     /** All attempts of an auction in arrival order, with the pseudonym when registered. */
     async listByAuction(auctionId: string): Promise<BidAttemptWithPseudonym[]> {
