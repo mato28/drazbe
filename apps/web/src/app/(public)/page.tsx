@@ -65,12 +65,12 @@ export default async function HomePage() {
       <section className="overflow-hidden border-b border-divider bg-card">
         <div className="wrap grid items-center gap-x-10 gap-y-6 pt-[clamp(32px,5vw,56px)] pb-[clamp(40px,5vw,64px)] lg:grid-cols-[minmax(0,1fr)_minmax(0,660px)]">
           <div className="min-w-0">
-            <h1 className="text-[clamp(40px,5vw,66px)] leading-[1.03] font-bold tracking-[-2.5px]">
-              Dražbena dvorana, odprta v vsakem domu.
+            <h1 className="text-[clamp(40px,5vw,66px)] leading-[1.03] font-bold tracking-[-0.02em]">
+              Spletne dražbe stečajnega premoženja.
             </h1>
             <p className="mt-6 max-w-[500px] text-[clamp(17px,1.8vw,19px)] leading-[1.55] text-body">
-              Premoženje iz stečajev na javnih dražbah. Dražitelji so med seboj anonimni, vsi vidijo
-              iste ponudbe v istem trenutku.
+              Nepremičnine, vozila, stroji in zaloge iz stečajev. Dražite od doma, pod enakimi
+              pogoji kot vsi drugi.
             </p>
             <div className="mt-9 flex flex-wrap gap-3">
               <Button asChild size="lg" className="rounded-xl px-[26px] text-base">
