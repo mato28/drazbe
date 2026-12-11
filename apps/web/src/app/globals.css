@@ -126,6 +126,15 @@
   --radius-2xl: 18px;
   --radius-3xl: 20px;
 
+  /* Figma Shadows/Shadow-md and Shadow-2xl (layered navy drop shadows). */
+  --shadow-md:
+    0 0.5px 1px rgb(14 27 61 / 0.04), 0 1.33px 1.86px rgb(14 27 61 / 0.05),
+    0 3.25px 4.55px rgb(14 27 61 / 0.06), 0 6.12px 8.57px rgb(14 27 61 / 0.07),
+    0 10px 14px rgb(14 27 61 / 0.08);
+  --shadow-2xl:
+    0 1.09px 1.4px rgb(14 27 61 / 0.05), 0 4.99px 6.42px rgb(14 27 61 / 0.07),
+    0 12.19px 15.67px rgb(14 27 61 / 0.08), 0 22.95px 29.51px rgb(14 27 61 / 0.09),
+    0 37.5px 48.21px rgb(14 27 61 / 0.11), 0 56px 72px rgb(14 27 61 / 0.12);
   --shadow-panel: 0 12px 32px -12px rgb(14 27 61 / 0.18);
   --shadow-segment: 0 1px 2px rgb(14 27 61 / 0.1);
 }

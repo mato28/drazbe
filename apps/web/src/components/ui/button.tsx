@@ -12,7 +12,7 @@ const buttonVariants = cva(
         default: 'bg-brand text-white hover:bg-brand-hover',
         ink: 'bg-ink text-white hover:bg-ink/90',
         destructive: 'bg-danger text-white hover:bg-danger/90 focus-visible:ring-destructive/20',
-        outline: 'border border-border bg-card text-ink hover:bg-hover',
+        outline: 'border border-mist-400 bg-card text-ink hover:bg-hover',
         secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
         ghost: 'text-ink-2 hover:bg-hover hover:text-ink',
         link: 'h-auto px-0 text-link hover:text-link-hover',

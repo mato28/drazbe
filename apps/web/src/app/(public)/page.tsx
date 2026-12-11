@@ -1,12 +1,14 @@
 import { publicService } from '@domik/core';
 import { LOT_CATEGORY_LABEL, LOT_TYPE_SLUG, LOT_TYPES } from '@domik/shared';
 import type { Metadata } from 'next';
+import { ArrowRight, Download, FileCheck2, History, ListChecks } from 'lucide-react';
 import Link from 'next/link';
 import { AuctionCard } from '@/components/public/auction-card';
 import { HeroAuctionRoom } from '@/components/public/hero-auction-room';
+import { HomeFaq } from '@/components/public/home-faq';
+import { HomeSteps } from '@/components/public/home-steps';
 import { Button } from '@/components/ui/button';
 import { DEMO_REQUEST_HREF, SITE_DESCRIPTION, SITE_TAGLINE } from '@/lib/site';
-import { cn } from '@/lib/utils';
 import { serviceContext } from '@/server/services';
 
 export const metadata: Metadata = {
@@ -45,7 +47,12 @@ const FAQ = [
   },
 ] as const;
 
-const sectionGap = 'mt-[clamp(80px,10vw,128px)]';
+// Documents the platform produces for the trustee (the "Za upravitelje" band).
+const TRUSTEE_DOCUMENTS = [
+  { label: 'Seznam dražiteljev z varščino', Icon: ListChecks },
+  { label: 'Potek ponudb s časovnimi žigi', Icon: History },
+  { label: 'Zapisnik o javni dražbi za sodišče', Icon: FileCheck2 },
+] as const;
 
 export default async function HomePage() {
   // The design shows the next four auctions per category; empty categories are left out.
@@ -92,112 +99,103 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <main className="wrap pb-[clamp(80px,10vw,128px)]">
-        {rows.map((row) => (
-          <section key={row.type} className="mt-[clamp(56px,7vw,88px)]">
-            <div className="mb-5 flex items-center justify-between gap-4">
-              <h2 className="text-[clamp(24px,3vw,32px)] font-bold tracking-[-0.8px]">
-                {LOT_CATEGORY_LABEL[row.type]}
-              </h2>
-              <Link
-                href={`/drazbe?kategorija=${LOT_TYPE_SLUG[row.type]}`}
-                className="rounded-md border border-border bg-card px-3.5 py-2.5 text-sm font-semibold whitespace-nowrap hover:border-input"
-              >
-                Poglej vse →
-              </Link>
-            </div>
-            <ul className="flex snap-x snap-mandatory [scrollbar-width:none] gap-4 overflow-x-auto p-0.5">
-              {row.items.map((a) => (
-                <li key={a.id} className="min-w-[264px] flex-[0_0_calc((100%-48px)/4)] snap-start">
-                  <AuctionCard auction={a} now={now} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-
-        <section id="kako" className={cn(sectionGap, 'scroll-mt-24')}>
-          <p className="text-sm font-semibold text-link">Kako deluje</p>
-          <h2 className="mt-2.5 max-w-[680px] text-[clamp(32px,4.6vw,52px)] leading-[1.1] font-bold tracking-[-1.6px]">
-            Od registracije do ključev v štirih korakih.
-          </h2>
-          <ol className="mt-10 grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-4">
-            {STEPS.map((s, i) => {
-              const last = i === STEPS.length - 1;
-              return (
-                <li
-                  key={s.title}
-                  className={cn(
-                    'rounded-3xl p-6',
-                    last ? 'bg-ink text-white' : 'border border-border bg-card',
-                  )}
+      <main>
+        <div className="wrap flex flex-col gap-6 pt-[clamp(56px,7vw,96px)] pb-[clamp(80px,10vw,128px)]">
+          {rows.map((row) => (
+            <section key={row.type}>
+              <div className="mb-5 flex items-center justify-between gap-4">
+                <h2 className="text-[clamp(24px,3vw,30px)] leading-[1.27] font-bold tracking-[-0.01em]">
+                  {LOT_CATEGORY_LABEL[row.type]}
+                </h2>
+                <Link
+                  href={`/drazbe?kategorija=${LOT_TYPE_SLUG[row.type]}`}
+                  className="flex items-center gap-1.5 rounded-[10px] border border-mist-400 bg-white px-3.5 py-2 text-sm leading-5 font-semibold whitespace-nowrap text-navy hover:bg-hover"
                 >
-                  <span
-                    className={cn(
-                      'inline-flex size-9 items-center justify-center rounded-md font-bold',
-                      last ? 'bg-brand text-white' : 'bg-brand-tint text-link',
-                    )}
+                  Poglej vse
+                  <ArrowRight aria-hidden className="size-4" />
+                </Link>
+              </div>
+              <ul className="flex snap-x snap-mandatory [scrollbar-width:none] gap-4 overflow-x-auto p-0.5">
+                {row.items.map((a) => (
+                  <li
+                    key={a.id}
+                    className="min-w-[264px] flex-[0_0_calc((100%-48px)/4)] snap-start"
                   >
-                    {i + 1}
-                  </span>
-                  <h3 className="mt-7 mb-2 text-[19px] font-bold">{s.title}</h3>
-                  <p
-                    className={cn(
-                      'text-[15px] leading-[1.55]',
-                      last ? 'text-[#A3ABBD]' : 'text-ink-2',
-                    )}
-                  >
-                    {s.text}
-                  </p>
-                </li>
-              );
-            })}
-          </ol>
+                    <AuctionCard auction={a} now={now} stillLiveIcon />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+
+        <section id="kako" className="scroll-mt-24 bg-navy py-[clamp(80px,10vw,128px)]">
+          <div className="wrap">
+            <h2 className="max-w-[680px] text-[clamp(32px,4.6vw,48px)] leading-[1.25] font-bold tracking-[-0.02em] text-white">
+              Od registracije do ključev v štirih korakih.
+            </h2>
+            <div className="mt-10">
+              <HomeSteps steps={STEPS} />
+            </div>
+          </div>
         </section>
 
-        <section
-          id="upravitelji"
-          className={cn(
-            sectionGap,
-            'scroll-mt-24 rounded-[28px] bg-ink p-[clamp(28px,5vw,56px)] text-white',
-          )}
-        >
-          <p className="text-sm font-semibold text-[#8C96FF]">Za stečajne upravitelje</p>
-          <h2 className="mt-2.5 text-[clamp(30px,4vw,44px)] leading-[1.1] font-bold tracking-[-1.2px]">
-            Vsa dražba na enem zaslonu.
-          </h2>
-          <p className="mt-4 max-w-[480px] text-[17px] leading-[1.55] text-[#A3ABBD]">
-            Varščine, ponudbe in zapisnik za sodišče na enem mestu.
-          </p>
-          {DEMO_REQUEST_HREF && (
-            <a
-              href={DEMO_REQUEST_HREF}
-              className="mt-7 inline-block rounded-xl bg-white px-6 py-[15px] text-base font-semibold text-ink hover:bg-white/90"
-            >
-              Dogovorite se za predstavitev
-            </a>
-          )}
+        <section id="upravitelji" className="wrap scroll-mt-24 py-[clamp(80px,10vw,128px)]">
+          <div className="flex flex-wrap items-center gap-x-16 gap-y-10 rounded-[28px] border border-mist-300 bg-white p-[clamp(24px,4.5vw,56px)] shadow-2xl">
+            <div className="flex min-w-[min(100%,320px)] flex-[1_1_0] flex-col gap-8">
+              <div className="flex flex-col gap-4">
+                <h2 className="text-[clamp(28px,3.4vw,36px)] leading-[1.22] font-bold tracking-[-0.02em]">
+                  Dražba, ki sama pripravi zapisnik.
+                </h2>
+                <p className="max-w-[520px] text-lg leading-[26px] text-navy-600">
+                  Slobid prevzame preverjanje varščin in potek dražbe. Ob zaključku prejmete
+                  zapisnik, pripravljen za sodišče.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                {DEMO_REQUEST_HREF && (
+                  <Button asChild size="lg" className="rounded-xl px-6 text-base">
+                    <a href={DEMO_REQUEST_HREF}>Dogovorite se za predstavitev</a>
+                  </Button>
+                )}
+                <Button asChild size="lg" variant="outline" className="rounded-xl px-6 text-base">
+                  <Link href="/upravitelj">
+                    Oglejte si portal
+                    <ArrowRight aria-hidden className="size-5" />
+                  </Link>
+                </Button>
+              </div>
+            </div>
+            <div className="flex w-full flex-col gap-3 rounded-[20px] bg-mist-100 p-6 md:w-[464px]">
+              <p className="text-xs leading-[18px] font-semibold text-mist-700">
+                SAMODEJNO PRIPRAVLJENO ZA VSAKO DRAŽBO
+              </p>
+              <ul className="flex flex-col gap-3">
+                {TRUSTEE_DOCUMENTS.map(({ label, Icon }) => (
+                  <li
+                    key={label}
+                    className="flex items-center gap-3 rounded-[14px] border border-mist-300 bg-white py-2 pr-4 pl-2"
+                  >
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-blue-100 text-blue-500">
+                      <Icon aria-hidden className="size-[18px]" strokeWidth={1.75} />
+                    </span>
+                    <span className="flex-1 text-base leading-6 font-medium text-navy">
+                      {label}
+                    </span>
+                    <Download aria-hidden className="size-4 text-mist-700" strokeWidth={1.75} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
         </section>
 
-        <section className={cn(sectionGap, 'flex flex-wrap gap-10')}>
-          <h2 className="flex-[1_1_300px] text-[clamp(32px,4.6vw,48px)] leading-[1.1] font-bold tracking-[-1.4px]">
+        <section className="wrap flex flex-wrap gap-10 pb-[clamp(80px,10vw,128px)]">
+          <h2 className="flex-[0_1_400px] text-[clamp(32px,4.6vw,48px)] leading-[1.25] font-bold tracking-[-0.02em]">
             Pogosta vprašanja
           </h2>
-          <div className="flex flex-[2_1_520px] flex-col gap-2.5">
-            {FAQ.map((f) => (
-              <details
-                key={f.q}
-                className="group rounded-2xl border border-border bg-card px-[22px] py-5"
-              >
-                <summary className="flex cursor-pointer list-none justify-between gap-4 text-[17px] font-semibold [&::-webkit-details-marker]:hidden">
-                  {f.q}
-                  <span aria-hidden className="text-link transition-transform group-open:rotate-45">
-                    +
-                  </span>
-                </summary>
-                <p className="mt-2.5 text-[15px] leading-[1.6] text-ink-2">{f.a}</p>
-              </details>
-            ))}
+          <div className="min-w-[min(100%,320px)] flex-[1_1_0]">
+            <HomeFaq items={FAQ} />
           </div>
         </section>
       </main>
