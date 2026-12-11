@@ -46,6 +46,12 @@
   --color-danger-bg: #fdecec;
   --color-hot: #d9480f;
   --color-placeholder: #e9ecf2;
+  /* Lot card (Figma "Lot Card"): navy text, mist greys, teal live indicator. */
+  --color-navy: #0e1b3d;
+  --color-mist-500: #a5afbf;
+  --color-mist-700: #5a6478;
+  --color-live: #0f766e;
+  --color-live-300: #7fddd0;
 
   /* Buttons/inputs 10–12 px, cards 18–20 px. */
   --radius-sm: 8px;

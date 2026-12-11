@@ -26,3 +26,11 @@ export function formatTimeLeft(until: Date | string, now: Date = new Date()): st
   const h = Math.floor(min / 60);
   return h > 0 ? `še ${h} h ${min % 60} min` : `še ${min} min`;
 }
+
+/** "1 ponudba", "2 ponudbi", "3 ponudbe", "5 ponudb" (Slovenian dual and plural). */
+export function formatBidCount(n: number): string {
+  const r = n % 100;
+  const word =
+    r === 1 ? 'ponudba' : r === 2 ? 'ponudbi' : r === 3 || r === 4 ? 'ponudbe' : 'ponudb';
+  return `${n} ${word}`;
+}

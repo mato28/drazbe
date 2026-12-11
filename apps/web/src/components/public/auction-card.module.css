@@ -1,0 +1,82 @@
+/* Lot card photo: fills the whole card; below the media area it turns into a blurred,
+   white-washed backdrop for the text (Figma "Photo" with "Progressive Blur" and "Wash"). */
+.photo {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.blur {
+  position: absolute;
+  inset: 0;
+  filter: blur(16px);
+  mask-image: linear-gradient(to bottom, transparent 46%, #000 68%);
+}
+.wash {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgb(255 255 255 / 0) 50%,
+    rgb(255 255 255 / 0.72) 68%,
+    rgb(255 255 255 / 0.86) 100%
+  );
+}
+
+/* Live indicator (Lucide radio): inner arcs fade, outer arcs follow, the dot pulses —
+   a 1 s cycle (Figma: twice on a 2 s loop). Child order: inner, outer, outer, inner, dot. */
+.live path:nth-of-type(1),
+.live path:nth-of-type(4) {
+  animation: inner 1s ease-in-out infinite;
+}
+.live path:nth-of-type(2),
+.live path:nth-of-type(3) {
+  animation: outer 1s ease-in-out infinite;
+}
+.live circle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dot 1s ease-in-out infinite;
+}
+@keyframes inner {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 0.3;
+  }
+}
+@keyframes outer {
+  0%,
+  100% {
+    opacity: 0.8;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.3;
+  }
+}
+@keyframes dot {
+  0%,
+  45%,
+  100% {
+    transform: scale(1);
+  }
+  15% {
+    transform: scale(1.25);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live * {
+    animation: none !important;
+  }
+}

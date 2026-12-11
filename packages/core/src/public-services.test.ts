@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { type PublicAuctionQuery } from '@domik/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { placeBid } from './bidding/engine';
 import { auctionService, caseService, documentService, lotService, publicService } from './index';
+import { liveAuction } from './testing/bidding';
 import {
   ascendingInput,
   caseInput,
@@ -189,6 +191,30 @@ describe('public visibility', () => {
     expect((await publicService.listPublicAuctionIds(h.ctx)).map((a) => a.id)).not.toContain(
       auction.id,
     );
+  });
+});
+
+describe('public list live state', () => {
+  it('shows the current price and the number of bids of a live auction', async () => {
+    const kraj = town();
+    const f = await liveAuction(h, ascendingInput(), { lot: { municipality: kraj } });
+    const before = (await publicService.listPublicAuctions(h.ctx, q({ kraj }))).items[0];
+    expect(before).toMatchObject({ phase: 'LIVE', bidCount: 0 });
+
+    h.clock.set(new Date(f.auction.startsAt.getTime() + 60_000));
+    const [b0, b1] = f.bidders;
+    for (const [bidder, amountCents] of [
+      [b0!, 10_000_000n],
+      [b1!, 10_100_000n],
+    ] as const) {
+      await placeBid(h.ctx, bidder.actor, f.auction.id, {
+        amountCents,
+        idempotencyKey: randomUUID(),
+      });
+    }
+    const after = (await publicService.listPublicAuctions(h.ctx, q({ kraj }))).items[0];
+    expect(after).toMatchObject({ currentPriceCents: 10_100_000n, bidCount: 2 });
+    h.clock.set(NOW); // the other tests schedule auctions after NOW
   });
 });
 

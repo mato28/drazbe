@@ -15,7 +15,7 @@ import {
   type SQL,
 } from 'drizzle-orm';
 import { type Executor } from '../client';
-import { auctions, documents, insolvencyCases, lots, trustees } from '../schema';
+import { auctions, bids, documents, insolvencyCases, lots, trustees } from '../schema';
 
 type AuctionStatus = (typeof auctions.$inferSelect)['status'];
 type AuctionType = (typeof auctions.$inferSelect)['type'];
@@ -186,6 +186,17 @@ export function publicAuctionsRepository(db: Executor) {
         )
         .orderBy(documents.ownerId, asc(documents.createdAt), asc(documents.id));
       return new Map(rows.map((r) => [r.lotId, r.id]));
+    },
+
+    /** Number of accepted bids per auction (auctions without bids are absent). */
+    async countBids(auctionIds: string[]): Promise<Map<string, number>> {
+      if (auctionIds.length === 0) return new Map();
+      const rows = await db
+        .select({ auctionId: bids.auctionId, n: count() })
+        .from(bids)
+        .where(inArray(bids.auctionId, auctionIds))
+        .groupBy(bids.auctionId);
+      return new Map(rows.map((r) => [r.auctionId, r.n]));
     },
 
     /** Does this lot have an auction in one of `statuses`? */

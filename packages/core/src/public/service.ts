@@ -93,6 +93,13 @@ export interface PublicAuctionSummary {
   coverPhotoId: string | null;
 }
 
+/** A row of the public listing: the summary plus the live state shown on the card. */
+export interface PublicAuctionListItem extends PublicAuctionSummary {
+  /** Current price as on the live page (best bid, or a descending auction's current step). */
+  currentPriceCents: bigint | null;
+  bidCount: number;
+}
+
 export interface PublicAuctionDetail extends PublicAuctionSummary {
   depositCents: bigint;
   bidIncrementCents: bigint | null;
@@ -144,7 +151,7 @@ const toPublicDocument = (d: DocumentRow): PublicDocument => ({
 });
 
 export interface PublicAuctionList {
-  items: PublicAuctionSummary[];
+  items: PublicAuctionListItem[];
   total: number;
   page: number;
   pageCount: number;
@@ -228,7 +235,10 @@ export async function listPublicAuctions(
     SORT[query.razvrsti ?? 'konec'],
   );
 
-  const coverByLot = await repo.listCoverPhotoIds(rows.map((r) => r.lot.id));
+  const [coverByLot, bidsByAuction] = await Promise.all([
+    repo.listCoverPhotoIds(rows.map((r) => r.lot.id)),
+    repo.countBids(rows.map((r) => r.auction.id)),
+  ]);
 
   return {
     items: rows.map(({ auction, lot }) => ({
@@ -245,6 +255,8 @@ export async function listPublicAuctions(
       registrationDeadline: auction.registrationDeadline,
       endsAt: publicEndsAt(auction),
       coverPhotoId: coverByLot.get(lot.id) ?? null,
+      currentPriceCents: auction.currentPriceCents,
+      bidCount: bidsByAuction.get(auction.id) ?? 0,
     })),
     total,
     page,

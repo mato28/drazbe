@@ -43,6 +43,7 @@ export * from './public/rules';
 export type {
   PublicAuctionDetail,
   PublicAuctionList,
+  PublicAuctionListItem,
   PublicAuctionSummary,
   PublicDocument,
 } from './public/service';
