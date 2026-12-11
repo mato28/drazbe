@@ -7,6 +7,7 @@ import { createDb, type DbHandle } from './client';
 import { createRepositories } from './repositories';
 import { accounts } from './schema';
 import { seed, SEED_USERS, type SeedPhotoStorage } from './seed';
+import { SEED_LISTINGS } from './seed-catalog';
 
 let handle: DbHandle;
 
@@ -43,27 +44,38 @@ describe('seed', () => {
     const cases = await repos.insolvencyCases.listByTrustee(trustee!.id);
     expect(cases).toHaveLength(1);
     const lots = await repos.lots.listByCase(cases[0]!.id);
-    expect(lots).toHaveLength(7);
+    expect(lots).toHaveLength(SEED_LISTINGS.length + 1);
     expect(new Set(lots.map((l) => l.type))).toEqual(
       new Set(['REAL_ESTATE', 'VEHICLE', 'EQUIPMENT', 'INVENTORY', 'OTHER']),
     );
     expect(lots[0]?.appraisalValueCents).toBe(18_500_000n);
     const auctions = await repos.auctions.listByTrustee(trustee!.id);
-    expect(auctions).toHaveLength(6);
+    expect(auctions).toHaveLength(SEED_LISTINGS.length);
     expect(auctions.every((a) => a.status === 'PUBLISHED')).toBe(true);
 
-    // Every lot has its three illustrated photos, in order, stored with a matching hash.
-    expect(uploaded.size).toBe(lots.length * 3);
+    // 5–10 published listings per category.
+    for (const type of ['REAL_ESTATE', 'VEHICLE', 'EQUIPMENT', 'INVENTORY', 'OTHER']) {
+      const n = SEED_LISTINGS.filter((l) => l.lot.type === type).length;
+      expect(n, type).toBeGreaterThanOrEqual(5);
+      expect(n, type).toBeLessThanOrEqual(10);
+    }
+
+    // Every lot has its photos, in order, stored with a matching hash.
+    const byTitle = new Map(SEED_LISTINGS.map((l) => [l.lot.title, l.photos]));
+    let photoCount = 0;
     for (const lot of lots) {
       const photos = await repos.documents.listByOwner('LOT', lot.id);
-      expect(photos.map((p) => p.kind)).toEqual(['PHOTO', 'PHOTO', 'PHOTO']);
-      expect(photos.map((p) => p.filename.slice(-6))).toEqual(['-1.jpg', '-2.jpg', '-3.jpg']);
+      const expected = byTitle.get(lot.title) ?? ['stanovanje-spalnica', 'stanovanje-kuhinja'];
+      expect(photos.map((p) => p.filename)).toEqual(expected.map((name) => `${name}.jpg`));
       for (const p of photos) {
+        expect(p.kind).toBe('PHOTO');
         const object = uploaded.get(p.s3Key);
         expect(object?.contentType).toBe('image/jpeg');
         expect(p.sha256).toBe(createHash('sha256').update(object!.body).digest('hex'));
       }
+      photoCount += photos.length;
     }
+    expect(uploaded.size).toBe(photoCount);
 
     for (const u of [SEED_USERS.bidderPerson, SEED_USERS.bidderCompany]) {
       const user = await repos.users.findByEmail(u.email);

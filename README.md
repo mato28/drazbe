@@ -49,9 +49,10 @@ All seed users share the password `Domik-geslo-2026` (override with `SEED_PASSWO
 | BIDDER  | `drazitelj1@domik.local` | `/drazitelj`  |
 | BIDDER  | `drazitelj2@domik.local` | `/drazitelj`  |
 
-The seed also creates one insolvency case for the trustee with a lot in every category and six
-published auctions. Each lot gets three illustrated photos from `packages/db/seed-photos/`,
-uploaded to the S3 bucket (skipped when `S3_*` is not set).
+The seed also creates one insolvency case for the trustee with 35 published listings, 5–10 in
+every category (`packages/db/src/seed-catalog.ts`). Their photos come from
+`packages/db/seed-photos/` (credits in `CREDITS.md` there) and are uploaded to the S3 bucket
+(skipped when `S3_*` is not set).
 New bidders can self-register at `/registracija`; the email OTP arrives in Mailpit
 (http://localhost:8025), delivered by the worker from the `notifications_outbox`.
 
