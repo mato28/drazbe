@@ -1,0 +1,525 @@
+/* Home hero: a light auction room. Pure CSS animation, sized in em so the
+   whole scene scales with its container (1em = 1/700 of the scene width). */
+
+.wrap {
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+}
+
+.stage {
+  position: relative;
+  font-size: calc(100cqw / 700);
+  width: 700em;
+  height: 680em;
+}
+
+.feather {
+  position: absolute;
+  inset: 0;
+  mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 62%, transparent 100%);
+}
+
+.glow {
+  position: absolute;
+  left: 40em;
+  top: 40em;
+  width: 620em;
+  height: 420em;
+  background: radial-gradient(ellipse 50% 50% at 50% 50%, #e6e9ff 0%, rgb(230 233 255 / 0) 100%);
+}
+
+.item {
+  position: absolute;
+  left: 35em;
+  top: -60em;
+  width: 640em;
+  height: auto;
+}
+
+.slot {
+  position: absolute;
+  transform-origin: 0 0;
+}
+
+.paddle {
+  position: relative;
+  width: 268em;
+  height: 520em;
+}
+
+.handle {
+  position: absolute;
+  left: 107em;
+  top: 270em;
+  width: 54em;
+  height: 240em;
+  border-radius: 27em;
+  background: linear-gradient(
+    90deg,
+    #070a14 0%,
+    #262d4a 34%,
+    #4d5680 47%,
+    #1a2036 62%,
+    #05070f 100%
+  );
+}
+
+.collar {
+  position: absolute;
+  left: 99em;
+  top: 262em;
+  width: 70em;
+  height: 26em;
+  border-radius: 8em;
+  background: linear-gradient(90deg, #7e859a, #f1f2f6 42%, #a8aebe 68%, #666d86);
+}
+
+.edge {
+  position: absolute;
+  left: 6em;
+  top: 12em;
+  width: 268em;
+  height: 268em;
+  border-radius: 44em;
+  background: linear-gradient(160deg, #cdd2dd, #a1a8ba);
+}
+
+.face,
+.fog,
+.lit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 268em;
+  height: 268em;
+  border-radius: 44em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.number {
+  font-size: 150em;
+  font-weight: 800;
+  letter-spacing: -0.053em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.face {
+  background: linear-gradient(155deg, #fff 0%, #f5f6fa 55%, #e6e9f0 100%);
+  color: #0b1020;
+  box-shadow:
+    inset 0 1em 0 #fff,
+    0 24em 50em rgb(11 16 32 / 0.12);
+}
+
+.fog {
+  background: #fff;
+}
+
+.lit {
+  opacity: 0;
+  background: linear-gradient(155deg, #8a93ff 0%, #5b67ff 50%, #4250e6 100%);
+  color: #fff;
+  box-shadow: 0 0 90em 12em rgb(91 103 255 / 0.45);
+}
+
+.glass {
+  position: absolute;
+  z-index: 1;
+  background: rgb(255 255 255 / 0.72);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgb(255 255 255 / 0.95);
+  box-shadow: 0 14px 36px rgb(11 16 32 / 0.1);
+}
+
+.card {
+  left: 0;
+  top: 0;
+  min-width: max(280em, 200px);
+  border-radius: max(18em, 12px);
+  padding: max(14em, 10px) max(18em, 12px) max(16em, 12px);
+}
+
+.cardLabel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: max(14em, 12px);
+  color: #5b6376;
+}
+
+.bump {
+  font-size: 0.93em;
+  font-weight: 700;
+  color: #15803d;
+  background: #e8f6ee;
+  border-radius: 999px;
+  padding: 0.2em 0.65em;
+  font-variant-numeric: tabular-nums;
+  animation: bump 2.5s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+}
+
+.price {
+  position: relative;
+  height: max(46em, 30px);
+  margin-top: 4px;
+}
+
+.price span {
+  position: absolute;
+  left: 0;
+  opacity: 0;
+  white-space: nowrap;
+  font-size: max(38em, 24px);
+  font-weight: 700;
+  letter-spacing: -0.032em;
+  line-height: 1.21;
+  font-variant-numeric: tabular-nums;
+}
+
+.flash {
+  animation: flash 2.5s ease-out infinite;
+}
+
+.live {
+  right: 1.5%;
+  top: 1%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 999px;
+  padding: 7px 13px;
+  font-size: max(14em, 12px);
+  font-weight: 600;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d9480f;
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes bump {
+  0%,
+  17% {
+    opacity: 0;
+    transform: translateY(0.5em) scale(0.9);
+  }
+  24%,
+  62% {
+    opacity: 1;
+    transform: none;
+  }
+  82%,
+  100% {
+    opacity: 0;
+    transform: translateY(-0.4em);
+  }
+}
+
+@keyframes flash {
+  0%,
+  18% {
+    color: #0b1020;
+  }
+  24% {
+    color: #3e4be0;
+  }
+  60%,
+  100% {
+    color: #0b1020;
+  }
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes up0 {
+  0%,
+  0% {
+    transform: none;
+  }
+  5%,
+  15% {
+    transform: translateY(-200em);
+  }
+  19%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes lit0 {
+  0%,
+  0% {
+    opacity: 0;
+  }
+  5%,
+  15% {
+    opacity: 1;
+  }
+  19%,
+  100% {
+    opacity: 0;
+  }
+}
+.s0 .rise {
+  animation: up0 12.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.s0 .lit {
+  animation: lit0 12.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes price0 {
+  0%,
+  4% {
+    opacity: 0;
+  }
+  4.6%,
+  24% {
+    opacity: 1;
+  }
+  24.6%,
+  100% {
+    opacity: 0;
+  }
+}
+.v0 {
+  animation: price0 12.5s linear infinite;
+}
+@keyframes up1 {
+  0%,
+  20% {
+    transform: none;
+  }
+  25%,
+  35% {
+    transform: translateY(-200em);
+  }
+  39%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes lit1 {
+  0%,
+  20% {
+    opacity: 0;
+  }
+  25%,
+  35% {
+    opacity: 1;
+  }
+  39%,
+  100% {
+    opacity: 0;
+  }
+}
+.s1 .rise {
+  animation: up1 12.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.s1 .lit {
+  animation: lit1 12.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes price1 {
+  0%,
+  24% {
+    opacity: 0;
+  }
+  24.6%,
+  44% {
+    opacity: 1;
+  }
+  44.6%,
+  100% {
+    opacity: 0;
+  }
+}
+.v1 {
+  animation: price1 12.5s linear infinite;
+}
+@keyframes up2 {
+  0%,
+  40% {
+    transform: none;
+  }
+  45%,
+  55% {
+    transform: translateY(-200em);
+  }
+  59%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes lit2 {
+  0%,
+  40% {
+    opacity: 0;
+  }
+  45%,
+  55% {
+    opacity: 1;
+  }
+  59%,
+  100% {
+    opacity: 0;
+  }
+}
+.s2 .rise {
+  animation: up2 12.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.s2 .lit {
+  animation: lit2 12.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes price2 {
+  0%,
+  44% {
+    opacity: 0;
+  }
+  44.6%,
+  64% {
+    opacity: 1;
+  }
+  64.6%,
+  100% {
+    opacity: 0;
+  }
+}
+.v2 {
+  animation: price2 12.5s linear infinite;
+}
+@keyframes up3 {
+  0%,
+  60% {
+    transform: none;
+  }
+  65%,
+  75% {
+    transform: translateY(-200em);
+  }
+  79%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes lit3 {
+  0%,
+  60% {
+    opacity: 0;
+  }
+  65%,
+  75% {
+    opacity: 1;
+  }
+  79%,
+  100% {
+    opacity: 0;
+  }
+}
+.s3 .rise {
+  animation: up3 12.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.s3 .lit {
+  animation: lit3 12.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes price3 {
+  0%,
+  64% {
+    opacity: 0;
+  }
+  64.6%,
+  84% {
+    opacity: 1;
+  }
+  84.6%,
+  100% {
+    opacity: 0;
+  }
+}
+.v3 {
+  animation: price3 12.5s linear infinite;
+}
+@keyframes up4 {
+  0%,
+  80% {
+    transform: none;
+  }
+  85%,
+  95% {
+    transform: translateY(-200em);
+  }
+  99%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes lit4 {
+  0%,
+  80% {
+    opacity: 0;
+  }
+  85%,
+  95% {
+    opacity: 1;
+  }
+  99%,
+  100% {
+    opacity: 0;
+  }
+}
+.s4 .rise {
+  animation: up4 12.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.s4 .lit {
+  animation: lit4 12.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes price4 {
+  0%,
+  84% {
+    opacity: 0;
+  }
+  84.6%,
+  97% {
+    opacity: 1;
+  }
+  97.6%,
+  100% {
+    opacity: 0;
+  }
+}
+.v4 {
+  animation: price4 12.5s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .lit,
+  .price span,
+  .bump,
+  .flash,
+  .dot {
+    animation: none !important;
+  }
+  .bump {
+    opacity: 0;
+  }
+  .s4 .rise {
+    transform: translateY(-200em);
+  }
+  .s4 .lit,
+  .price .v4 {
+    opacity: 1;
+  }
+}

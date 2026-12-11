@@ -1,14 +1,13 @@
 import { publicService } from '@domik/core';
 import { LOT_CATEGORY_LABEL, LOT_TYPE_SLUG, LOT_TYPES } from '@domik/shared';
 import type { Metadata } from 'next';
-import Image from 'next/image';
 import Link from 'next/link';
 import { AuctionCard } from '@/components/public/auction-card';
+import { HeroAuctionRoom } from '@/components/public/hero-auction-room';
 import { Button } from '@/components/ui/button';
 import { DEMO_REQUEST_HREF, SITE_DESCRIPTION, SITE_TAGLINE } from '@/lib/site';
 import { cn } from '@/lib/utils';
 import { serviceContext } from '@/server/services';
-import hero from '../../../public/hero.jpg';
 
 export const metadata: Metadata = {
   title: { absolute: `Slobid — ${SITE_TAGLINE}` },
@@ -64,15 +63,14 @@ export default async function HomePage() {
   return (
     <>
       <section className="overflow-hidden border-b border-divider bg-card">
-        <div className="wrap flex flex-wrap items-center gap-14 pt-[clamp(40px,7vw,96px)] pb-[clamp(56px,8vw,112px)]">
-          <div className="min-w-0 flex-[999_1_520px]">
-            <h1 className="text-[clamp(44px,6.6vw,80px)] leading-none font-bold tracking-[-2.8px]">
-              Premoženje iz stečajev.
-              <br />
-              <span className="text-[#8A93A8]">Kupljeno v nekaj klikih.</span>
+        <div className="wrap grid items-center gap-x-10 gap-y-6 pt-[clamp(32px,5vw,56px)] pb-[clamp(40px,5vw,64px)] lg:grid-cols-[minmax(0,1fr)_minmax(0,660px)]">
+          <div className="min-w-0">
+            <h1 className="text-[clamp(40px,5vw,66px)] leading-[1.03] font-bold tracking-[-2.5px]">
+              Dražbena dvorana, odprta v vsakem domu.
             </h1>
-            <p className="mt-6 max-w-[520px] text-[clamp(17px,1.8vw,19px)] leading-[1.55] text-ink-2">
-              Nepremičnine, vozila in oprema iz stečajnih postopkov, potrjeno s strani sodišča.
+            <p className="mt-6 max-w-[500px] text-[clamp(17px,1.8vw,19px)] leading-[1.55] text-body">
+              Premoženje iz stečajev na javnih dražbah. Dražitelji so med seboj anonimni, vsi vidijo
+              iste ponudbe v istem trenutku.
             </p>
             <div className="mt-9 flex flex-wrap gap-3">
               <Button asChild size="lg" className="rounded-xl px-[26px] text-base">
@@ -87,15 +85,14 @@ export default async function HomePage() {
                 <a href="#kako">Kako deluje</a>
               </Button>
             </div>
+            <ul className="mt-11 flex flex-wrap gap-x-7 gap-y-3 text-sm text-body">
+              <li>Prodaje odobri sodišče</li>
+              <li>Varščina gre na račun dolžnika</li>
+              <li>Vsaka ponudba s časovnim žigom</li>
+            </ul>
           </div>
-          <div className="relative max-w-[560px] flex-[1_1_380px]">
-            <Image
-              src={hero}
-              alt="Hiša, avtomobil in kladivo za dražbo"
-              priority
-              sizes="(min-width: 1024px) 560px, 100vw"
-              className="block h-auto w-full mix-blend-multiply"
-            />
+          <div className="mx-auto w-full max-w-[660px]">
+            <HeroAuctionRoom />
           </div>
         </div>
       </section>
