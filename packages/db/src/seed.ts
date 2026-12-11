@@ -1,11 +1,15 @@
 /**
- * Development seed: 1 admin, 1 trustee (+ case, 1 unpublished lot, 2 lots with published
- * auctions so the public pages have content), 2 verified bidders.
+ * Development seed: 1 admin, 1 trustee (+ case, 1 unpublished lot, published auctions in every
+ * lot category so the public pages have content), 2 verified bidders.
  * All data is fictitious. Idempotent: does nothing if the admin user already exists.
+ * With `photos`, every lot also gets the illustrated photos from `seed-photos/`.
  *
  *   pnpm db:seed            # seed
  *   pnpm db:reset           # drop everything, migrate, seed (dev only)
  */
+import { createHash, randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { hashPassword } from 'better-auth/crypto';
 import { createDb, type Transaction } from './client';
 import { createRepositories } from './repositories';
@@ -20,6 +24,19 @@ export const SEED_USERS = {
   bidderPerson: { email: 'drazitelj1@domik.local', name: 'Janez Novak', role: 'BIDDER' },
   bidderCompany: { email: 'drazitelj2@domik.local', name: 'Maja Kovač', role: 'BIDDER' },
 } as const;
+
+/** Where seeded lot photos are uploaded (the S3 `ObjectStorage` port, structurally). */
+export interface SeedPhotoStorage {
+  put(key: string, body: Uint8Array, contentType: string): Promise<void>;
+}
+
+export interface SeedOptions {
+  /** Upload the illustrated photos in `dir` (`<set>-1.jpg` …) and attach them to the lots. */
+  photos?: { dir: string; storage: SeedPhotoStorage };
+}
+
+/** Photo sets in `seed-photos/`, three views each; the first one is the cover. */
+const PHOTOS_PER_SET = 3;
 
 async function createUser(
   tx: Transaction,
@@ -42,7 +59,7 @@ async function createUser(
   return user;
 }
 
-export async function seed(url: string): Promise<'seeded' | 'skipped'> {
+export async function seed(url: string, options: SeedOptions = {}): Promise<'seeded' | 'skipped'> {
   const handle = createDb(url, { max: 1 });
   try {
     const existing = await createRepositories(handle.db).users.findByEmail(SEED_USERS.admin.email);
@@ -52,6 +69,30 @@ export async function seed(url: string): Promise<'seeded' | 'skipped'> {
     await handle.db.transaction(async (tx) => {
       const repos = createRepositories(tx);
       const now = new Date();
+
+      // Upload a photo set and attach it to the lot, in order (createdAt decides the cover).
+      let photoClock = now.getTime();
+      const attachPhotos = async (lotId: string, set: string, uploadedBy: string) => {
+        if (!options.photos) return;
+        for (let i = 1; i <= PHOTOS_PER_SET; i++) {
+          const filename = `${set}-${i}.jpg`;
+          const bytes = new Uint8Array(await readFile(join(options.photos.dir, filename)));
+          const s3Key = `lots/${lotId}/${randomUUID()}.jpg`;
+          await options.photos.storage.put(s3Key, bytes, 'image/jpeg');
+          await repos.documents.create({
+            ownerType: 'LOT',
+            ownerId: lotId,
+            kind: 'PHOTO',
+            s3Key,
+            filename,
+            mime: 'image/jpeg',
+            sizeBytes: bytes.byteLength,
+            sha256: createHash('sha256').update(bytes).digest('hex'),
+            uploadedBy,
+            createdAt: new Date(++photoClock),
+          });
+        }
+      };
 
       const admin = await createUser(tx, SEED_USERS.admin, passwordHash);
       const trusteeUser = await createUser(tx, SEED_USERS.trustee, passwordHash);
@@ -82,7 +123,7 @@ export async function seed(url: string): Promise<'seeded' | 'skipped'> {
         estateBank: 'Primer banka d.d.',
       });
 
-      await repos.lots.create({
+      const apartment = await repos.lots.create({
         caseId: insolvencyCase.id,
         type: 'REAL_ESTATE',
         propertyKind: 'APARTMENT',
@@ -103,6 +144,7 @@ export async function seed(url: string): Promise<'seeded' | 'skipped'> {
         landUse: 'Območje stanovanj (SS)',
         isAgricultural: false,
       });
+      await attachPhotos(apartment.id, 'stanovanje', trusteeUser.id);
 
       // Two published auctions for the public pages (dates are relative to the seed time).
       const day = 24 * 3600 * 1000;
@@ -131,6 +173,7 @@ export async function seed(url: string): Promise<'seeded' | 'skipped'> {
         appraisalValueCents: 24_000_000n,
         landUse: 'Osrednja območja centralnih dejavnosti (CU)',
       });
+      await attachPhotos(office.id, 'poslovni-prostor', trusteeUser.id);
       const officeStart = atHour(21);
       await repos.auctions.create({
         lotId: office.id,
@@ -162,6 +205,7 @@ export async function seed(url: string): Promise<'seeded' | 'skipped'> {
         appraisalValueCents: 13_000_000n,
         landUse: 'Stanovanjske površine (SS)',
       });
+      await attachPhotos(land.id, 'zemljisce', trusteeUser.id);
       const landStart = atHour(35);
       await repos.auctions.create({
         lotId: land.id,
@@ -182,6 +226,7 @@ export async function seed(url: string): Promise<'seeded' | 'skipped'> {
       // Movables: one published auction per category, for the category filters.
       const movables = [
         {
+          photos: 'tovorno-vozilo',
           lot: {
             type: 'VEHICLE' as const,
             municipality: 'Celje',
@@ -201,6 +246,7 @@ export async function seed(url: string): Promise<'seeded' | 'skipped'> {
           startingPriceCents: 4_200_000n,
         },
         {
+          photos: 'cnc-struznica',
           lot: {
             type: 'EQUIPMENT' as const,
             municipality: 'Kranj',
@@ -220,6 +266,7 @@ export async function seed(url: string): Promise<'seeded' | 'skipped'> {
           descending: { priceDecrementCents: 400_000n, floorPriceCents: 4_400_000n },
         },
         {
+          photos: 'ploscice',
           lot: {
             type: 'INVENTORY' as const,
             municipality: 'Maribor',
@@ -234,6 +281,7 @@ export async function seed(url: string): Promise<'seeded' | 'skipped'> {
           startingPriceCents: 1_500_000n,
         },
         {
+          photos: 'blagovna-znamka',
           lot: {
             type: 'OTHER' as const,
             municipality: 'Ljubljana',
@@ -248,6 +296,7 @@ export async function seed(url: string): Promise<'seeded' | 'skipped'> {
       ];
       for (const m of movables) {
         const lot = await repos.lots.create({ caseId: insolvencyCase.id, ...m.lot });
+        await attachPhotos(lot.id, m.photos, trusteeUser.id);
         const startsAt = atHour(m.daysAhead);
         await repos.auctions.create({
           lotId: lot.id,

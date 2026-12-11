@@ -1,10 +1,12 @@
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { verifyPassword } from 'better-auth/crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { createDb, type DbHandle } from './client';
 import { createRepositories } from './repositories';
 import { accounts } from './schema';
-import { seed, SEED_USERS } from './seed';
+import { seed, SEED_USERS, type SeedPhotoStorage } from './seed';
 
 let handle: DbHandle;
 
@@ -18,7 +20,15 @@ afterAll(async () => {
 describe('seed', () => {
   it('creates admin, trustee with case + lot, and two verified bidders; is idempotent', async () => {
     const url = inject('databaseUrl');
-    expect(await seed(url)).toBe('seeded');
+    const uploaded = new Map<string, { body: Uint8Array; contentType: string }>();
+    const storage: SeedPhotoStorage = {
+      put: (key, body, contentType) => {
+        uploaded.set(key, { body, contentType });
+        return Promise.resolve();
+      },
+    };
+    const dir = fileURLToPath(new URL('../seed-photos', import.meta.url));
+    expect(await seed(url, { photos: { dir, storage } })).toBe('seeded');
     expect(await seed(url)).toBe('skipped');
 
     const repos = createRepositories(handle.db);
@@ -41,6 +51,19 @@ describe('seed', () => {
     const auctions = await repos.auctions.listByTrustee(trustee!.id);
     expect(auctions).toHaveLength(6);
     expect(auctions.every((a) => a.status === 'PUBLISHED')).toBe(true);
+
+    // Every lot has its three illustrated photos, in order, stored with a matching hash.
+    expect(uploaded.size).toBe(lots.length * 3);
+    for (const lot of lots) {
+      const photos = await repos.documents.listByOwner('LOT', lot.id);
+      expect(photos.map((p) => p.kind)).toEqual(['PHOTO', 'PHOTO', 'PHOTO']);
+      expect(photos.map((p) => p.filename.slice(-6))).toEqual(['-1.jpg', '-2.jpg', '-3.jpg']);
+      for (const p of photos) {
+        const object = uploaded.get(p.s3Key);
+        expect(object?.contentType).toBe('image/jpeg');
+        expect(p.sha256).toBe(createHash('sha256').update(object!.body).digest('hex'));
+      }
+    }
 
     for (const u of [SEED_USERS.bidderPerson, SEED_USERS.bidderCompany]) {
       const user = await repos.users.findByEmail(u.email);

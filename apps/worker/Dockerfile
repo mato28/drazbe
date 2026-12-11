@@ -28,5 +28,7 @@ RUN addgroup -S -g 1001 nodejs && adduser -S -u 1001 -G nodejs worker
 COPY --from=builder --chown=worker:nodejs /repo/apps/worker/dist ./dist
 # SQL migrations for `node dist/cli/migrate.js`.
 COPY --from=builder --chown=worker:nodejs /repo/packages/db/drizzle ./drizzle
+# Illustrated lot photos for `node dist/cli/seed.js` (test environments only).
+COPY --from=builder --chown=worker:nodejs /repo/packages/db/seed-photos ./seed-photos
 USER worker
 CMD ["node", "--enable-source-maps", "dist/index.js"]
