@@ -85,11 +85,6 @@ export default async function HomePage() {
                 <a href="#kako">Kako deluje</a>
               </Button>
             </div>
-            <ul className="mt-11 flex flex-wrap gap-x-7 gap-y-3 text-sm text-body">
-              <li>Prodaje odobri sodišče</li>
-              <li>Varščina gre na račun dolžnika</li>
-              <li>Vsaka ponudba s časovnim žigom</li>
-            </ul>
           </div>
           <div className="mx-auto w-full max-w-[660px]">
             <HeroAuctionRoom />
