@@ -86,12 +86,12 @@ Once, after the first deploy:
 dstg run --rm migrate node dist/cli/seed.js
 ```
 
-| Role        | Email                  | Notes                               |
-| ----------- | ---------------------- | ----------------------------------- |
-| Admin       | admin@domik.local      | admin area is still empty           |
-| Trustee     | upravitelj@domik.local | case + 3 lots, 2 published auctions |
-| Bidder (FO) | drazitelj1@domik.local | identity verified                   |
-| Bidder (PO) | drazitelj2@domik.local | company, identity verified          |
+| Role        | Email                  | Notes                                   |
+| ----------- | ---------------------- | --------------------------------------- |
+| Admin       | admin@domik.local      | admin area is still empty               |
+| Trustee     | upravitelj@domik.local | case, 35 published auctions with photos |
+| Bidder (FO) | drazitelj1@domik.local | identity verified                       |
+| Bidder (PO) | drazitelj2@domik.local | company, identity verified              |
 
 Password for all: `SEED_PASSWORD`. The client can also **register new bidder accounts** with any
 email. The OTP code appears in the test inbox (mail.…). The trustee then reviews the identity
