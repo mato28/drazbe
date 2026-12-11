@@ -123,7 +123,6 @@
   opacity: 0;
   background: linear-gradient(155deg, #4c76f0 0%, #1f4fd8 50%, #1a41b5 100%);
   color: #fff;
-  box-shadow: 0 0 90em 12em rgb(31 79 216 / 0.4);
 }
 
 .glass {
