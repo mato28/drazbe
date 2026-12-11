@@ -118,7 +118,7 @@ export function Gallery({ photoIds, title }: { photoIds: string[]; title: string
             if (e.key === 'ArrowLeft') go(-1);
             if (e.key === 'ArrowRight') go(1);
           }}
-          className="m-0 h-dvh max-h-none w-screen max-w-none bg-[#0b1020]/90 p-0 text-white backdrop-blur-xl backdrop:bg-transparent open:flex open:flex-col"
+          className="m-0 h-dvh max-h-none w-screen max-w-none bg-[#0e1b3d]/90 p-0 text-white backdrop-blur-xl backdrop:bg-transparent open:flex open:flex-col"
         >
           <div className="flex items-center justify-between px-4 pt-4 sm:px-6">
             <p aria-live="polite" className="text-sm font-medium text-white/80 num">
@@ -204,7 +204,7 @@ export function Gallery({ photoIds, title }: { photoIds: string[]; title: string
                   className={cn(
                     'h-14 w-20 shrink-0 overflow-hidden rounded-md transition-opacity sm:h-16 sm:w-24',
                     i === index
-                      ? 'opacity-100 ring-2 ring-white ring-offset-2 ring-offset-[#0b1020]'
+                      ? 'opacity-100 ring-2 ring-white ring-offset-2 ring-offset-[#0e1b3d]'
                       : 'opacity-50 hover:opacity-80',
                   )}
                 >

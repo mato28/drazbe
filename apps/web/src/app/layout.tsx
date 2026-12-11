@@ -1,14 +1,19 @@
 import { CookieNotice } from '@/components/site/cookie-notice';
 import type { Metadata, Viewport } from 'next';
-import { Host_Grotesk } from 'next/font/google';
+import { DM_Sans, Parkinsans } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE } from '@/lib/site';
 import './globals.css';
 
-const hostGrotesk = Host_Grotesk({
+// Figma "Typography": DM Sans for text, UI and numbers; Parkinsans for display headlines.
+const dmSans = DM_Sans({
   subsets: ['latin', 'latin-ext'],
-  weight: ['400', '500', '600', '700', '800'],
-  variable: '--font-host-grotesk',
+  variable: '--font-dm-sans',
+  display: 'swap',
+});
+const parkinsans = Parkinsans({
+  subsets: ['latin', 'latin-ext'],
+  variable: '--font-parkinsans',
   display: 'swap',
 });
 
@@ -45,7 +50,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="sl" className={hostGrotesk.variable}>
+    <html lang="sl" className={`${dmSans.variable} ${parkinsans.variable}`}>
       <body className="min-h-dvh font-sans">
         {children}
         <CookieNotice />

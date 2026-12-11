@@ -1,9 +1,16 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
-/* Slobid design tokens — see design/HANDOFF.md §5. */
+/*
+ * Slobid design tokens, from the Figma "Color System" and "Typography" pages.
+ * Navy carries the brand, Blue is the action colour, Mist is the cool neutral canvas.
+ * Live (Soča) is for live / leading / won, Warning (amber) for outbid, Error red only
+ * for the logo dot (500) and system errors (600).
+ */
 @theme inline {
-  --font-sans: var(--font-host-grotesk), system-ui, sans-serif;
+  --font-sans: var(--font-dm-sans), system-ui, sans-serif;
+  /* Display styles (headlines only). */
+  --font-display: var(--font-parkinsans), var(--font-dm-sans), system-ui, sans-serif;
 
   /* shadcn/ui semantic tokens */
   --color-background: var(--background);
@@ -25,33 +32,91 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  /* Slobid palette */
-  --color-ink: #0b1020;
-  --color-ink-2: #3b4256; /* muted UI text */
-  --color-body: #5b6376; /* body grey */
-  --color-subtle: #6b7385; /* secondary text */
-  --color-page: #f6f7f9;
-  --color-divider: #eceef2;
-  --color-hover: #f1f3f7;
-  --color-brand: #5b67ff;
-  --color-brand-hover: #4a56f0;
-  --color-brand-tint: #eef0ff;
-  --color-link: #3e4be0;
-  --color-link-hover: #2b36b8;
-  --color-success: #15803d;
-  --color-success-bg: #eaf8ef;
-  --color-warning: #b45309;
-  --color-warning-bg: #fff4e5;
-  --color-danger: #b42318;
-  --color-danger-bg: #fdecec;
-  --color-hot: #d9480f;
-  --color-placeholder: #e9ecf2;
-  /* Lot card (Figma "Lot Card"): navy text, mist greys, teal live indicator. */
-  --color-navy: #0e1b3d;
+  /* Figma scales */
+  --color-navy-50: #f4f6fa;
+  --color-navy-100: #e8ebf2;
+  --color-navy-200: #cbd2e1;
+  --color-navy-300: #9ba6bf;
+  --color-navy-400: #6b7895;
+  --color-navy-500: #4a5673;
+  --color-navy-600: #2f3b58;
+  --color-navy-700: #1e2a4a;
+  --color-navy-800: #152245;
+  --color-navy-900: #0e1b3d;
+  --color-blue-50: #f3f6ff;
+  --color-blue-100: #e7eeff;
+  --color-blue-200: #c7d6ff;
+  --color-blue-300: #7fa2ff;
+  --color-blue-400: #4c76f0;
+  --color-blue-500: #1f4fd8;
+  --color-blue-600: #1a41b5;
+  --color-blue-700: #163592;
+  --color-blue-800: #122a70;
+  --color-blue-900: #0e2052;
+  --color-mist-50: #fcfdfe;
+  --color-mist-100: #f8fafc;
+  --color-mist-200: #eef1f6;
+  --color-mist-300: #e0e5ee;
+  --color-mist-400: #c8d0dc;
   --color-mist-500: #a5afbf;
+  --color-mist-600: #7b8599;
   --color-mist-700: #5a6478;
-  --color-live: #0f766e;
+  --color-mist-800: #3a4356;
+  --color-mist-900: #1f2636;
+  --color-live-50: #f2fcfa;
+  --color-live-100: #e6f8f5;
+  --color-live-200: #bdefe7;
   --color-live-300: #7fddd0;
+  --color-live-400: #3fc9b8;
+  --color-live-500: #14b8a6;
+  --color-live-600: #0f9488;
+  --color-live-700: #0f766e;
+  --color-live-800: #115e59;
+  --color-live-900: #134e4a;
+  --color-amber-50: #fffbf2;
+  --color-amber-100: #fef5e2;
+  --color-amber-200: #fde7b8;
+  --color-amber-300: #fbd07a;
+  --color-amber-400: #f8b53f;
+  --color-amber-500: #f59e0b;
+  --color-amber-600: #d97706;
+  --color-amber-700: #b45309;
+  --color-amber-800: #8f420b;
+  --color-amber-900: #6e340d;
+  --color-red-50: #fef6f6;
+  --color-red-100: #fdecec;
+  --color-red-200: #f9cfd0;
+  --color-red-300: #f2a3a5;
+  --color-red-400: #ea6e71;
+  --color-red-500: #e03a3e;
+  --color-red-600: #c02a2f;
+  --color-red-700: #9c2226;
+  --color-red-800: #7a1c1f;
+  --color-red-900: #5a1517;
+
+  /* Roles (Figma "Usage map") */
+  --color-navy: #0e1b3d;
+  --color-live: #0f766e;
+  --color-ink: #0e1b3d; /* primary text */
+  --color-ink-2: #3a4356; /* secondary text */
+  --color-body: #5a6478;
+  --color-subtle: #5a6478; /* muted text / labels */
+  --color-page: #eef1f6; /* page canvas */
+  --color-divider: #e0e5ee; /* borders / dividers */
+  --color-hover: #f4f6fa;
+  --color-brand: #1f4fd8; /* primary action */
+  --color-brand-hover: #1a41b5;
+  --color-brand-tint: #e7eeff; /* info / pending bg */
+  --color-link: #1f4fd8;
+  --color-link-hover: #163592;
+  --color-success: #0f766e; /* live / leading / won */
+  --color-success-bg: #e6f8f5;
+  --color-warning: #8f420b; /* outbid */
+  --color-warning-bg: #fef5e2;
+  --color-danger: #c02a2f; /* error / destructive */
+  --color-danger-bg: #fdecec;
+  --color-hot: #b45309; /* countdown urgency */
+  --color-placeholder: #e0e5ee;
 
   /* Buttons/inputs 10–12 px, cards 18–20 px. */
   --radius-sm: 8px;
@@ -61,29 +126,29 @@
   --radius-2xl: 18px;
   --radius-3xl: 20px;
 
-  --shadow-panel: 0 12px 32px -12px rgb(11 16 32 / 0.18);
-  --shadow-segment: 0 1px 2px rgb(11 16 32 / 0.1);
+  --shadow-panel: 0 12px 32px -12px rgb(14 27 61 / 0.18);
+  --shadow-segment: 0 1px 2px rgb(14 27 61 / 0.1);
 }
 
 :root {
-  --background: #f6f7f9;
-  --foreground: #0b1020;
+  --background: #eef1f6;
+  --foreground: #0e1b3d;
   --card: #ffffff;
-  --card-foreground: #0b1020;
+  --card-foreground: #0e1b3d;
   --popover: #ffffff;
-  --popover-foreground: #0b1020;
-  --primary: #5b67ff;
+  --popover-foreground: #0e1b3d;
+  --primary: #1f4fd8;
   --primary-foreground: #ffffff;
-  --secondary: #eceef2;
-  --secondary-foreground: #0b1020;
-  --muted: #eceef2;
-  --muted-foreground: #6b7385;
-  --accent: #f1f3f7;
-  --accent-foreground: #0b1020;
-  --destructive: #b42318;
-  --border: #e4e7ec;
-  --input: #d4d8e0;
-  --ring: #5b67ff;
+  --secondary: #e0e5ee;
+  --secondary-foreground: #0e1b3d;
+  --muted: #eef1f6;
+  --muted-foreground: #5a6478;
+  --accent: #f4f6fa;
+  --accent-foreground: #0e1b3d;
+  --destructive: #c02a2f;
+  --border: #e0e5ee;
+  --input: #7b8599; /* input border, 3:1 against white */
+  --ring: #1f4fd8;
 }
 
 @layer base {
@@ -92,6 +157,11 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
+  }
+  /* Parkinsans for headlines only; card and panel titles (h3+) stay in DM Sans. */
+  h1,
+  h2 {
+    font-family: var(--font-display);
   }
   a {
     -webkit-tap-highlight-color: transparent;

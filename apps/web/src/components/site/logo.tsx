@@ -1,19 +1,19 @@
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
-/** Text logo: "Slo" ink + "bid" accent + small round ink dot (design/HANDOFF.md §5). */
+/** Text logo: "Slo" navy + "bid" blue + red dot (Figma usage map: logo dot = Error/500). */
 export function Logo({ className, href = '/' }: { className?: string; href?: string }) {
   return (
     <Link
       href={href}
       aria-label="Slobid"
       className={cn(
-        'flex items-baseline text-2xl leading-none font-extrabold tracking-[-0.8px] text-ink',
+        'flex items-baseline font-display text-2xl leading-none font-bold tracking-[-0.8px] text-ink',
         className,
       )}
     >
       Slo<span className="text-brand">bid</span>
-      <span aria-hidden className="ml-0.5 inline-block size-1.5 rounded-full bg-ink" />
+      <span aria-hidden className="ml-0.5 inline-block size-1.5 rounded-full bg-red-500" />
     </Link>
   );
 }
