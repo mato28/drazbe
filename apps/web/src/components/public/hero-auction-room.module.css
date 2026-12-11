@@ -185,26 +185,6 @@
   animation: flash 2.5s ease-out infinite;
 }
 
-.live {
-  right: 1.5%;
-  top: 1%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border-radius: 999px;
-  padding: 7px 13px;
-  font-size: max(14em, 12px);
-  font-weight: 600;
-}
-
-.dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #d9480f;
-  animation: pulse 1.6s ease-in-out infinite;
-}
-
 @keyframes bump {
   0%,
   17% {
@@ -234,16 +214,6 @@
   60%,
   100% {
     color: #0b1020;
-  }
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.35;
   }
 }
 
@@ -508,8 +478,7 @@
   .lit,
   .price span,
   .bump,
-  .flash,
-  .dot {
+  .flash {
     animation: none !important;
   }
   .bump {

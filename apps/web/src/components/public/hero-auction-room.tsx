@@ -143,11 +143,6 @@ export function HeroAuctionRoom() {
             ))}
           </div>
         </div>
-
-        <div className={cn(styles.glass, styles.live)}>
-          <span className={styles.dot} />
-          Dražba v teku
-        </div>
       </div>
     </div>
   );
