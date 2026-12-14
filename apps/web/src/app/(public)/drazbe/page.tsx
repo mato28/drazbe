@@ -1,5 +1,10 @@
 import { publicService } from '@domik/core';
-import { PUBLIC_PAGE_SIZE, publicAuctionQuerySchema } from '@domik/shared';
+import {
+  LOT_TYPE_SLUG,
+  type LotType,
+  PUBLIC_PAGE_SIZE,
+  publicAuctionQuerySchema,
+} from '@domik/shared';
 import type { Metadata } from 'next';
 import { Search } from 'lucide-react';
 import Link from 'next/link';
@@ -19,12 +24,52 @@ import {
 import { Button } from '@/components/ui/button';
 import { serviceContext } from '@/server/services';
 
-export const metadata: Metadata = {
-  title: 'Vse dražbe',
+// Search titles and descriptions for the listing and for each category page (?kategorija=…).
+const LIST_SEO = {
+  title: 'Dražbe stečajnega premoženja',
   description:
-    'Seznam objavljenih in potekajočih javnih dražb nepremičnin iz stečajnih postopkov. Filtrirajte po vrsti nepremičnine, kraju, ceni in stanju dražbe.',
-  alternates: { canonical: '/drazbe' },
+    'Vse objavljene javne dražbe iz stečajnih postopkov v Sloveniji: nepremičnine, vozila, stroji in oprema, zaloge in drugo premoženje. Iščete lahko po kraju, ceni in stanju dražbe.',
 };
+const CATEGORY_SEO: Record<LotType, { title: string; description: string }> = {
+  REAL_ESTATE: {
+    title: 'Nepremičnine na dražbi iz stečajev',
+    description:
+      'Stanovanja, hiše, poslovni prostori in zemljišča iz stečajnih postopkov na javnih spletnih dražbah. Pri vsaki dražbi so izklicna cena, varščina in dokumentacija.',
+  },
+  VEHICLE: {
+    title: 'Vozila na dražbi iz stečajev',
+    description:
+      'Osebna in tovorna vozila, priklopniki, traktorji in plovila iz stečajnih postopkov na javnih spletnih dražbah.',
+  },
+  EQUIPMENT: {
+    title: 'Stroji in oprema na dražbi iz stečajev',
+    description:
+      'Obdelovalni stroji, viličarji, pisarniška in gostinska oprema iz stečajnih postopkov na javnih spletnih dražbah.',
+  },
+  INVENTORY: {
+    title: 'Zaloge na dražbi iz stečajev',
+    description:
+      'Zaloge blaga in materiala iz stečajnih postopkov na javnih spletnih dražbah, na primer vino, oblačila, les in gradbeni material.',
+  },
+  OTHER: {
+    title: 'Drugo premoženje na dražbi iz stečajev',
+    description:
+      'Blagovne znamke, programska oprema, terjatve, patenti, poslovni deleži in umetnine iz stečajnih postopkov na javnih spletnih dražbah.',
+  },
+};
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<RawParams>;
+}): Promise<Metadata> {
+  const { kategorija } = publicAuctionQuerySchema.parse(await searchParams);
+  if (!kategorija) return { ...LIST_SEO, alternates: { canonical: '/drazbe' } };
+  return {
+    ...CATEGORY_SEO[kategorija],
+    alternates: { canonical: `/drazbe?kategorija=${LOT_TYPE_SLUG[kategorija]}` },
+  };
+}
 
 type RawParams = Record<string, string | string[] | undefined>;
 

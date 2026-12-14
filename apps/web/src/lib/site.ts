@@ -1,7 +1,7 @@
 export const SITE_NAME = 'Slobid';
-export const SITE_TAGLINE = 'Javne dražbe premoženja v stečajnih postopkih';
+export const SITE_TAGLINE = 'Spletne dražbe stečajnega premoženja';
 export const SITE_DESCRIPTION =
-  'Spletne javne dražbe nepremičnin iz stečajnih postopkov. Pregledno, varno in v skladu z ZFPPIPP: preverjeni dražitelji, zavezujoče ponudbe, celotna dokumentacija na enem mestu.';
+  'Javne dražbe premoženja iz stečajnih postopkov v Sloveniji: nepremičnine, vozila, stroji in zaloge. Prodajajo stečajni upravitelji, dražite prek spleta.';
 
 export const PUBLIC_NAV = [
   { href: '/drazbe', label: 'Dražbe' },

@@ -4,9 +4,9 @@ import { ProsePage } from '@/components/site/prose-page';
 import { Button } from '@/components/ui/button';
 
 export const metadata: Metadata = {
-  title: 'Kako deluje',
+  title: 'Kako kupiti na dražbi iz stečaja',
   description:
-    'Kako poteka spletna javna dražba nepremičnine iz stečajnega postopka: registracija, prijava na dražbo, varščina, draženje in plačilo kupnine.',
+    'Kako kupite premoženje iz stečaja na spletni javni dražbi: registracija, prijava na dražbo, varščina, draženje, pogodba in plačilo kupnine.',
   alternates: { canonical: '/kako-deluje' },
 };
 
@@ -14,14 +14,14 @@ export default function HowItWorksPage() {
   return (
     <ProsePage
       title="Kako deluje"
-      lead="Od ogleda dokumentacije do plačila kupnine – potek spletne javne dražbe v šestih korakih."
+      lead="Spletna javna dražba v šestih korakih, od ogleda dokumentacije do plačila kupnine."
     >
       <h2>Za dražitelje</h2>
       <ol>
         <li>
           <strong>Izberite dražbo.</strong> Na strani <Link href="/drazbe">Dražbe</Link> so
-          objavljene vse aktualne dražbe z opisom nepremičnine, dokumentacijo, izklicno ceno, višino
-          varščine in roki.
+          objavljene vse aktualne dražbe z opisom predmeta prodaje, dokumentacijo, izklicno ceno,
+          višino varščine in roki.
         </li>
         <li>
           <strong>Ustvarite račun.</strong> Registrirate se z e-poštnim naslovom in ga potrdite s

@@ -21,14 +21,14 @@ const parkinsans = Parkinsans({
 export function generateMetadata(): Metadata {
   return {
     metadataBase: new URL(process.env.APP_URL ?? 'http://localhost:3000'),
-    title: { default: `${SITE_NAME} — ${SITE_TAGLINE}`, template: `%s — ${SITE_NAME}` },
+    title: { default: `${SITE_TAGLINE} | ${SITE_NAME}`, template: `%s | ${SITE_NAME}` },
     description: SITE_DESCRIPTION,
     applicationName: SITE_NAME,
     openGraph: {
       type: 'website',
       siteName: SITE_NAME,
       locale: 'sl_SI',
-      title: `${SITE_NAME} — ${SITE_TAGLINE}`,
+      title: `${SITE_TAGLINE} | ${SITE_NAME}`,
       description: SITE_DESCRIPTION,
     },
     formatDetection: { telephone: false },

@@ -12,7 +12,7 @@ import { DEMO_REQUEST_HREF, SITE_DESCRIPTION, SITE_TAGLINE } from '@/lib/site';
 import { serviceContext } from '@/server/services';
 
 export const metadata: Metadata = {
-  title: { absolute: `Slobid — ${SITE_TAGLINE}` },
+  title: { absolute: `${SITE_TAGLINE} | Slobid` },
   description: SITE_DESCRIPTION,
   alternates: { canonical: '/' },
 };

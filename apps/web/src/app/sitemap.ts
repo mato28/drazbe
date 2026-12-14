@@ -1,4 +1,5 @@
 import { publicService } from '@domik/core';
+import { LOT_TYPE_SLUG, LOT_TYPES } from '@domik/shared';
 import type { MetadataRoute } from 'next';
 import { serviceContext } from '@/server/services';
 
@@ -10,6 +11,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     { url: `${base}/`, changeFrequency: 'daily', priority: 1 },
     { url: `${base}/drazbe`, changeFrequency: 'hourly', priority: 0.9 },
+    ...LOT_TYPES.map((t) => ({
+      url: `${base}/drazbe?kategorija=${LOT_TYPE_SLUG[t]}`,
+      changeFrequency: 'daily' as const,
+      priority: 0.8,
+    })),
     { url: `${base}/kako-deluje`, changeFrequency: 'monthly', priority: 0.5 },
     ...auctions.map((a) => ({
       url: `${base}/drazbe/${a.id}`,

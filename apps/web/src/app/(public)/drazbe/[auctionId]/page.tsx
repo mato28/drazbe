@@ -77,7 +77,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!a) return { title: 'Dražba ne obstaja', robots: { index: false } };
   const description = `${summaryLine(a)}. ${a.lot.description ?? ''}`.trim().slice(0, 300);
   return {
-    title: `${a.title} — javna dražba`,
+    title: `Dražba: ${a.title}`,
     description,
     alternates: { canonical: `/drazbe/${a.id}` },
     openGraph: {
@@ -341,7 +341,7 @@ export default async function AuctionDetailPage({ params }: Props) {
               </ul>
               <p className="mt-4 text-[13px] text-subtle">
                 Podatki so informativni. Zavezujoče so listine stečajnega postopka in razpis dražbe.{' '}
-                {SITE_NAME} ne sprejema plačil – varščina in kupnina se plačata na račun stečajnega
+                {SITE_NAME} ne sprejema plačil. Varščino in kupnino plačate na račun stečajnega
                 dolžnika.
               </p>
             </Section>
