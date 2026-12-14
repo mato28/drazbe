@@ -266,7 +266,13 @@ function DefaultAction({ auctionId }: { auctionId: string }) {
   return (
     <>
       <div>
-        <Button variant="outline" className="text-destructive" onClick={() => setOpen(true)}>
+        <Button
+          variant="outline"
+          className="text-destructive"
+          onClick={() => {
+            setOpen(true);
+          }}
+        >
           Ugotovi neizpolnitev kupca
         </Button>
       </div>
@@ -276,7 +282,9 @@ function DefaultAction({ auctionId }: { auctionId: string }) {
         confirmLabel="Ugotovi neizpolnitev"
         pending={pending}
         confirmDisabled={reason.trim().length < 5}
-        onCancel={() => setOpen(false)}
+        onCancel={() => {
+          setOpen(false);
+        }}
         onConfirm={() => {
           void run(() =>
             apiJson('POST', `/api/auctions/${auctionId}/sale/default`, { reason }),
@@ -293,7 +301,9 @@ function DefaultAction({ auctionId }: { auctionId: string }) {
           <Textarea
             id="defaultReason"
             value={reason}
-            onChange={(e) => setReason(e.target.value)}
+            onChange={(e) => {
+              setReason(e.target.value);
+            }}
             rows={3}
           />
         </Field>

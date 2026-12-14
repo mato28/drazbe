@@ -27,7 +27,13 @@ function IbanEditor({ row }: { row: DepositRow }) {
     return (
       <span className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-xs">{row.refundIban}</span>
-        <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            setEditing(true);
+          }}
+        >
           Spremeni
         </Button>
       </span>
@@ -108,13 +114,13 @@ export function RefundPanel({ auctionId, rows }: { auctionId: string; rows: Depo
                   type="checkbox"
                   aria-label={`Izberi ${r.pseudonym}`}
                   checked={selected.includes(r.registrationId)}
-                  onChange={(e) =>
+                  onChange={(e) => {
                     setSelected((s) =>
                       e.target.checked
                         ? [...s, r.registrationId]
                         : s.filter((x) => x !== r.registrationId),
-                    )
-                  }
+                    );
+                  }}
                 />
               )}
               <span>

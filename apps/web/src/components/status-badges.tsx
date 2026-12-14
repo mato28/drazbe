@@ -29,8 +29,6 @@ export function DepositBadge({ status }: { status: DepositStatus }) {
       ? 'success'
       : status === 'PENDING' || status === 'REFUND_PENDING'
         ? 'warning'
-        : status === 'FORFEITED'
-          ? 'destructive'
-          : 'outline';
+        : 'destructive';
   return <Badge variant={variant}>{DEPOSIT_STATUS_LABEL[status]}</Badge>;
 }
