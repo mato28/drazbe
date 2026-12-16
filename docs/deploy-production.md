@@ -31,6 +31,47 @@ These are not code tasks, and production must not open without them:
   keys, which would break download links). ID copies are among the files: decide with the
   lawyer whether that is acceptable or whether ID copies need app-side encryption.
 
+## 0. Pilot: on the staging server
+
+For the start, production may run on the staging VPS (`49.12.206.130`) next to staging. They stay
+separate: own folder, own compose project (`domik-production` vs `domik-staging`), own database
+and volumes, own buckets, own Traefik router names. `dstg down -v` cannot touch production.
+
+Differences from the steps below:
+
+- **Step 1:** skip the server order and Docker install. Do run the clock check and add swap if
+  `free -h` shows none. Point the production domain's A record at `49.12.206.130`.
+- **Before step 3**, check that there is room. `available` in `free -h` must be 3 GB or more
+  (production needs ~2.5 GB), and the disk needs 20 GB free:
+
+  ```sh
+  free -h; df -h /; docker stats --no-stream --format '{{.Name}}\t{{.MemUsage}}'
+  ```
+
+  Staging does not need its own DSS (it accepts test signatures): if `domik-staging-dss-1` is
+  running, `dstg stop dss` frees ~1.3 GB.
+
+- **Step 3:** use the folder `~/slobid-prod`, not the staging folder. `docker login` is already done.
+- **`.env.production`:** use the existing Traefik, as staging does:
+
+  ```sh
+  TRAEFIK_NETWORK=traefik_webgateway
+  TRAEFIK_ENTRYPOINT=web-secure
+  TRAEFIK_CERTRESOLVER=le
+  ```
+
+- **Step 4:** skip `docker network create traefik` and start without `--profile proxy`.
+
+Rules while both run on one server:
+
+- Never run staging demos, seeds, resets or `dstg build` while a production auction is live.
+- Check which alias you type: `dstg` is staging, `dprod` is production.
+- Turn on Hetzner server backups (Console → server → Backups).
+
+To move production to its own server later: follow steps 1–4 there with the same
+`.env.production` and `tsa-ca.pem`, restore the latest dump (section 6), then switch the
+domain's A record. Files stay in Object Storage and do not move.
+
 ## 1. Server
 
 1. Hetzner Cloud → new server, Ubuntu 24.04, location Falkenstein or Nuremberg (same as the
