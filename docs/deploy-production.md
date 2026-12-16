@@ -33,8 +33,9 @@ These are not code tasks, and production must not open without them:
 
 ## 1. Server
 
-1. Hetzner Cloud → new server, Ubuntu 24.04, location Falkenstein or Nuremberg, CX32 or larger
-   (DSS alone needs ~1.5 GB RAM). Add your SSH key, enable backups (server snapshots).
+1. Hetzner Cloud → new server, Ubuntu 24.04, location Falkenstein or Nuremberg (same as the
+   buckets), Regular Performance **CPX22** (2 vCPU, 4 GB RAM: DSS alone needs ~1.3 GB; resize
+   later if needed). Keep IPv4, add your SSH key, enable backups.
 2. DNS: A record `slobid.si` (and `www` if wanted) → the server's IP.
 3. On the server:
 
@@ -44,6 +45,9 @@ curl -fsSL https://get.docker.com | sh
 timedatectl                       # must show: System clock synchronized: yes, NTP service: active
 timedatectl set-ntp true          # only if it does not
 ufw allow OpenSSH && ufw allow 80 && ufw allow 443 && ufw --force enable
+# 2 GB swap: a safety buffer, the first DSS build needs extra memory
+fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+echo '/swapfile none swap sw 0 0' >> /etc/fstab
 ```
 
 Server time is the official time of every bid, so the clock check is not optional.
