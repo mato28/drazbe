@@ -126,6 +126,7 @@ Actions → docker (the run must be green).
 ```sh
 alias dprod='docker compose --env-file .env.production -f docker-compose.production.yml'
 
+docker volume create slobid-prod-postgres-data   # once: the database volume, outside compose
 docker network create traefik         # only with the bundled proxy
 dprod run --rm s3-init                # bucket settings; prints "buckets ready"
 dprod pull
@@ -193,4 +194,6 @@ dprod exec postgres psql -U domik                               # SQL shell
 dprod exec worker node dist/cli/verify-auction.js <auctionId>   # verify an auction's bid chain
 ```
 
-Never run `dprod down -v`: `-v` deletes the database.
+The database volume `slobid-prod-postgres-data` is external: compose never deletes it, not even
+with `dprod down -v`. Deleting it takes `docker volume rm slobid-prod-postgres-data`. Never run
+that on this server.

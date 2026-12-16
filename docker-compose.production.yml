@@ -83,6 +83,14 @@ services:
       - traefik.http.routers.slobid-web.entrypoints=${TRAEFIK_ENTRYPOINT}
       - traefik.http.routers.slobid-web.tls.certresolver=${TRAEFIK_CERTRESOLVER}
       - traefik.http.services.slobid-web.loadbalancer.server.port=3000
+      # Own middleware name: Traefik middleware names are shared by every app on the server.
+      - traefik.http.routers.slobid-web.middlewares=slobid-headers
+      - traefik.http.middlewares.slobid-headers.headers.stsSeconds=31536000
+      - traefik.http.middlewares.slobid-headers.headers.frameDeny=true
+      - traefik.http.middlewares.slobid-headers.headers.contentTypeNosniff=true
+      - traefik.http.middlewares.slobid-headers.headers.referrerPolicy=strict-origin-when-cross-origin
+      - 'traefik.http.middlewares.slobid-headers.headers.permissionsPolicy=camera=(), microphone=(), geolocation=(), payment=()'
+      - "traefik.http.middlewares.slobid-headers.headers.contentSecurityPolicy=frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
 
   worker:
     image: ghcr.io/mato28/drazbe-worker:${IMAGE_TAG}
@@ -220,6 +228,10 @@ networks:
     name: ${TRAEFIK_NETWORK}
 
 volumes:
+  # Created once by hand (docker volume create slobid-prod-postgres-data) and never by compose,
+  # so no compose command, not even `down -v`, can delete the database.
   postgres-data:
+    external: true
+    name: slobid-prod-postgres-data
   backups:
   letsencrypt:
