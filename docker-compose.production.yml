@@ -1,0 +1,225 @@
+# Production on a Hetzner VPS. Files live in Hetzner Object Storage, mail goes through Resend,
+# bids are time-stamped by a qualified TSA. The VPS needs only this file, .env.production and
+# tsa-ca.pem (images come from ghcr.io). See docs/deploy-production.md.
+#
+#   docker compose --env-file .env.production -f docker-compose.production.yml pull
+#   docker compose --env-file .env.production -f docker-compose.production.yml up -d
+#
+# Differences from staging, on purpose: no demo data, no seed, no test inbox, no local S3,
+# qualified signatures required, pages indexable by search engines.
+name: domik-production
+
+x-app-env: &app-env
+  NODE_ENV: production
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  APP_URL: https://${APP_HOST:?set APP_HOST}
+  DATABASE_URL: postgres://domik:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/domik
+  BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
+  # Hetzner Object Storage, virtual-hosted URLs (https://<bucket>.<location>.your-objectstorage.com).
+  S3_ENDPOINT: https://${S3_LOCATION:-fsn1}.your-objectstorage.com
+  S3_REGION: ${S3_LOCATION:-fsn1}
+  S3_BUCKET: ${S3_BUCKET:?set S3_BUCKET}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY}
+  S3_FORCE_PATH_STYLE: 'false'
+  # Recent AWS SDKs add CRC32 checksums to every upload by default; send them only where the
+  # S3 API requires them, so a non-AWS store never rejects an upload over it.
+  AWS_REQUEST_CHECKSUM_CALCULATION: WHEN_REQUIRED
+  AWS_RESPONSE_CHECKSUM_VALIDATION: WHEN_REQUIRED
+  EMAIL_PROVIDER: resend
+  RESEND_API_KEY: ${RESEND_API_KEY:?set RESEND_API_KEY}
+  MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM}
+  DSS_URL: http://dss:8080
+  SIGNATURE_REQUIRE_QUALIFIED: 'true'
+  # Qualified TSA (EU Trusted List), e.g. SI-TSA. Its root certificate is mounted from ./tsa-ca.pem.
+  TSA_PROVIDER: rfc3161
+  TSA_URL: ${TSA_URL:?set TSA_URL to the qualified TSA}
+  TSA_CA_CERT_FILE: /run/tsa/ca.pem
+  ALLOW_DEMO_DATA: 'false'
+
+x-tsa-ca: &tsa-ca ./tsa-ca.pem:/run/tsa/ca.pem:ro
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: domik
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: domik
+      TZ: UTC
+      PGTZ: UTC
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks: [default]
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U domik -d domik']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # One-shot: applies DB migrations; web and worker wait for it.
+  migrate:
+    image: ghcr.io/mato28/drazbe-worker:${IMAGE_TAG:?set IMAGE_TAG to sha-<commit>}
+    command: ['node', 'dist/cli/migrate.js']
+    environment: *app-env
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [default]
+    restart: 'no'
+
+  web:
+    image: ghcr.io/mato28/drazbe-web:${IMAGE_TAG}
+    environment: *app-env
+    volumes: [*tsa-ca]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    networks: [default, traefik]
+    restart: unless-stopped
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${TRAEFIK_NETWORK}
+      - traefik.http.routers.slobid-web.rule=Host(`${APP_HOST}`)
+      - traefik.http.routers.slobid-web.entrypoints=${TRAEFIK_ENTRYPOINT}
+      - traefik.http.routers.slobid-web.tls.certresolver=${TRAEFIK_CERTRESOLVER}
+      - traefik.http.services.slobid-web.loadbalancer.server.port=3000
+
+  worker:
+    image: ghcr.io/mato28/drazbe-worker:${IMAGE_TAG}
+    environment: *app-env
+    volumes: [*tsa-ca]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    networks: [default]
+    restart: unless-stopped
+
+  # EU DSS: validates qualified signatures on signed statements and contracts (~1.5 GB RAM;
+  # the first build takes several minutes).
+  dss:
+    build:
+      context: https://github.com/esig/dss-demonstrations.git#6.5.1
+    image: domik/dss-demo-webapp:6.5.1
+    environment:
+      JAVA_OPTS: -Xmx1g
+    networks: [default]
+    restart: unless-stopped
+
+  # One-shot, safe to re-run: settings on the two buckets created in the Hetzner Console.
+  #   files bucket:  versioning on, old versions kept 90 days, CORS for the app origin
+  #   backup bucket: versioning on, dumps deleted after 35 days
+  # Hetzner applies these changes within about 15 minutes.
+  s3-init:
+    image: amazon/aws-cli:2.40.3
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+      AWS_REQUEST_CHECKSUM_CALCULATION: WHEN_REQUIRED
+      AWS_RESPONSE_CHECKSUM_VALIDATION: WHEN_REQUIRED
+      FILES_LOCATION: ${S3_LOCATION:-fsn1}
+      FILES_BUCKET: ${S3_BUCKET}
+      BACKUP_LOCATION: ${BACKUP_LOCATION:-nbg1}
+      BACKUP_BUCKET: ${BACKUP_BUCKET:?set BACKUP_BUCKET}
+      APP_ORIGIN: https://${APP_HOST}
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        set -e
+        F="aws --region $$FILES_LOCATION --endpoint-url https://$$FILES_LOCATION.your-objectstorage.com s3api"
+        B="aws --region $$BACKUP_LOCATION --endpoint-url https://$$BACKUP_LOCATION.your-objectstorage.com s3api"
+        $$F head-bucket --bucket "$$FILES_BUCKET"
+        $$B head-bucket --bucket "$$BACKUP_BUCKET"
+        $$F put-bucket-versioning --bucket "$$FILES_BUCKET" --versioning-configuration Status=Enabled
+        $$F put-bucket-lifecycle-configuration --bucket "$$FILES_BUCKET" --lifecycle-configuration \
+          '{"Rules":[{"ID":"old-versions","Status":"Enabled","Filter":{"Prefix":""},"NoncurrentVersionExpiration":{"NoncurrentDays":90},"AbortIncompleteMultipartUpload":{"DaysAfterInitiation":7}}]}'
+        printf '{"CORSRules":[{"AllowedOrigins":["%s"],"AllowedMethods":["GET","HEAD"],"AllowedHeaders":["*"],"MaxAgeSeconds":3000}]}' "$$APP_ORIGIN" > /tmp/cors.json
+        $$F put-bucket-cors --bucket "$$FILES_BUCKET" --cors-configuration file:///tmp/cors.json
+        $$B put-bucket-versioning --bucket "$$BACKUP_BUCKET" --versioning-configuration Status=Enabled
+        $$B put-bucket-lifecycle-configuration --bucket "$$BACKUP_BUCKET" --lifecycle-configuration \
+          '{"Rules":[{"ID":"expire-dumps","Status":"Enabled","Filter":{"Prefix":""},"Expiration":{"Days":35},"NoncurrentVersionExpiration":{"NoncurrentDays":1},"AbortIncompleteMultipartUpload":{"DaysAfterInitiation":1}}]}'
+        echo "buckets ready: $$FILES_BUCKET ($$FILES_LOCATION), $$BACKUP_BUCKET ($$BACKUP_LOCATION)"
+    networks: [default]
+    profiles: ['init']
+    restart: 'no'
+
+  # Daily database dump to the backup bucket (another Hetzner location than the files).
+  # Run one now:  docker compose ... exec backup backup
+  backup:
+    image: postgres:16-alpine
+    environment:
+      PGHOST: postgres
+      PGUSER: domik
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: domik
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+      AWS_REQUEST_CHECKSUM_CALCULATION: WHEN_REQUIRED
+      AWS_RESPONSE_CHECKSUM_VALIDATION: WHEN_REQUIRED
+      BACKUP_LOCATION: ${BACKUP_LOCATION:-nbg1}
+      BACKUP_BUCKET: ${BACKUP_BUCKET}
+      BACKUP_HOUR_UTC: ${BACKUP_HOUR_UTC:-2}
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        set -e
+        apk add --no-cache aws-cli >/dev/null
+        cat > /usr/local/bin/backup <<'EOF'
+        #!/bin/sh
+        set -e
+        file="/backups/domik-$$(date -u +%Y-%m-%dT%H%M%SZ).dump"
+        pg_dump -Fc -f "$$file"
+        aws --region "$$BACKUP_LOCATION" --endpoint-url "https://$$BACKUP_LOCATION.your-objectstorage.com" \
+          s3 cp "$$file" "s3://$$BACKUP_BUCKET/postgres/$$(basename "$$file")" --only-show-errors
+        find /backups -name 'domik-*.dump' -mtime +7 -delete
+        echo "$$(date -u +%FT%TZ) backup ok: $$(basename "$$file") ($$(du -h "$$file" | cut -f1))"
+        EOF
+        chmod +x /usr/local/bin/backup
+        echo "backups daily at $$BACKUP_HOUR_UTC:00 UTC to s3://$$BACKUP_BUCKET/postgres/"
+        while true; do
+          now=$$(date -u +%s)
+          next=$$(( now - now % 86400 + $$BACKUP_HOUR_UTC * 3600 ))
+          [ "$$next" -le "$$now" ] && next=$$(( next + 86400 ))
+          sleep $$(( next - now ))
+          backup || echo "$$(date -u +%FT%TZ) BACKUP FAILED"
+        done
+    volumes:
+      - backups:/backups
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [default]
+    restart: unless-stopped
+
+  # Reverse proxy with Let's Encrypt, for a fresh server with no Traefik yet:
+  #   docker network create traefik
+  #   docker compose ... --profile proxy up -d
+  # Leave it off on a server that already runs Traefik (as the staging VPS does).
+  traefik:
+    image: traefik:v3.6
+    profiles: ['proxy']
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=${TRAEFIK_NETWORK}
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=${TRAEFIK_ENTRYPOINT}
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.${TRAEFIK_ENTRYPOINT}.address=:443
+      - --certificatesresolvers.${TRAEFIK_CERTRESOLVER}.acme.email=${ACME_EMAIL:-}
+      - --certificatesresolvers.${TRAEFIK_CERTRESOLVER}.acme.storage=/letsencrypt/acme.json
+      - --certificatesresolvers.${TRAEFIK_CERTRESOLVER}.acme.httpchallenge.entrypoint=web
+    ports: ['80:80', '443:443']
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - letsencrypt:/letsencrypt
+    networks: [traefik]
+    restart: unless-stopped
+
+networks:
+  default: {}
+  traefik:
+    external: true
+    name: ${TRAEFIK_NETWORK}
+
+volumes:
+  postgres-data:
+  backups:
+  letsencrypt:

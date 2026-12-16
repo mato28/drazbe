@@ -10,6 +10,7 @@ next-env.d.ts
 .env.*
 !.env.example
 !.env.staging.example
+!.env.production.example
 .DS_Store
 .claude/settings.local.json
 *.log

@@ -1,0 +1,151 @@
+# Production
+
+Production runs on its own Hetzner VPS, not on the staging server, so a staging reset or
+experiment can never touch real auctions. Same images as staging, different settings:
+
+|                  | Staging                    | Production                                     |
+| ---------------- | -------------------------- | ---------------------------------------------- |
+| Files            | RustFS container           | Hetzner Object Storage (bucket, versioning on) |
+| Email            | Mailpit catches everything | Resend, real delivery                          |
+| Bid time-stamps  | DigiCert public TSA        | qualified TSA (`TSA_URL` + `tsa-ca.pem`)       |
+| Signatures       | test certificates accepted | qualified only, checked by DSS                 |
+| Demo data / seed | allowed                    | refused (`ALLOW_DEMO_DATA=false`)              |
+| Search engines   | `noindex`                  | indexable                                      |
+| DB backups       | manual                     | daily to a second bucket in another location   |
+
+Stack (`docker-compose.production.yml`): `postgres`, `migrate` (one-shot) → `web` + `worker`,
+`dss`, `backup`, and two optional services: `s3-init` (bucket settings, run once) and
+`traefik` (`--profile proxy`, for a server without a proxy).
+
+## Before the first deploy
+
+These are not code tasks, and production must not open without them:
+
+- **Legal:** every item in `docs/legal-review.md` answered. In particular the terms of use and
+  privacy policy (the pages are placeholders) and the company details in the footer.
+- **Qualified TSA contract** (e.g. SI-TSA): its URL and root certificate. If the TSA requires a
+  login or client certificate, the worker needs a small addition first: tell the developer.
+- **Resend:** the sending domain verified (SPF, DKIM, and a DMARC record).
+- **Data protection:** data processing agreements with Hetzner and Resend.
+  Hetzner Object Storage does **not encrypt files at rest** by default (only with client-held
+  keys, which would break download links). ID copies are among the files: decide with the
+  lawyer whether that is acceptable or whether ID copies need app-side encryption.
+
+## 1. Server
+
+1. Hetzner Cloud → new server, Ubuntu 24.04, location Falkenstein or Nuremberg, CX32 or larger
+   (DSS alone needs ~1.5 GB RAM). Add your SSH key, enable backups (server snapshots).
+2. DNS: A record `slobid.si` (and `www` if wanted) → the server's IP.
+3. On the server:
+
+```sh
+apt update && apt -y upgrade
+curl -fsSL https://get.docker.com | sh
+timedatectl                       # must show: System clock synchronized: yes, NTP service: active
+timedatectl set-ntp true          # only if it does not
+ufw allow OpenSSH && ufw allow 80 && ufw allow 443 && ufw --force enable
+```
+
+Server time is the official time of every bid, so the clock check is not optional.
+
+## 2. Object Storage
+
+Hetzner Console → Object Storage:
+
+1. **Create bucket** for files: location `fsn1`, visibility **private**, e.g. `slobid-files`.
+2. **Create bucket** for backups in a **different** location: `nbg1`, private, e.g.
+   `slobid-backups`.
+3. Security → **S3 credentials** → generate. The secret is shown only once.
+
+The bucket settings (versioning, how long old versions are kept, CORS) are applied by `s3-init`
+in step 4.
+
+## 3. Files on the server
+
+```sh
+mkdir -p ~/slobid && cd ~/slobid
+echo '<github token with read:packages>' | docker login ghcr.io -u mato28 --password-stdin
+# From your laptop:
+#   scp docker-compose.production.yml .env.production.example root@<ip>:~/slobid/
+#   scp <tsa root certificate>.pem root@<ip>:~/slobid/tsa-ca.pem
+cp .env.production.example .env.production
+chmod 600 .env.production
+nano .env.production                  # replace every CHANGE_ME
+```
+
+`IMAGE_TAG` is the commit on `main` to run: `sha-` + the first 7 characters, from GitHub →
+Actions → docker (the run must be green).
+
+## 4. First start
+
+```sh
+alias dprod='docker compose --env-file .env.production -f docker-compose.production.yml'
+
+docker network create traefik         # only with the bundled proxy
+dprod run --rm s3-init                # bucket settings; prints "buckets ready"
+dprod pull
+dprod build dss                       # several minutes, once
+dprod --profile proxy up -d           # without --profile proxy if Traefik already runs
+dprod logs -f web worker
+```
+
+Check:
+
+- `https://slobid.si` opens, with a valid certificate.
+- `https://slobid.si/api/health` returns `{"status":"ok",…}`.
+- The worker log shows `email via Resend API` and regular `heartbeat` lines.
+- `dprod exec backup backup` prints `backup ok`, and the file is in the backup bucket.
+
+There is no seed in production. **Not built yet:** a command that creates a trustee account
+(today trustees exist only in the demo seed). It is needed before the first trustee can log in.
+
+## 5. Updates
+
+Merge to `main` → wait for the docker workflow → in `.env.production` set
+`IMAGE_TAG=sha-<new>` → then:
+
+```sh
+dprod exec backup backup              # backup before every update
+dprod pull && dprod up -d
+```
+
+Migrations run on their own before web and worker start. **Don't update while an auction is
+live:** check the trustee portal first. To roll back, set the previous `IMAGE_TAG` and
+`up -d`. This only works if the update added no migration; otherwise restore the backup too.
+
+## 6. Backups and restore
+
+- Daily at `BACKUP_HOUR_UTC` (default 02:00 UTC) to `s3://BACKUP_BUCKET/postgres/`, kept 35
+  days. The last 7 days also stay on the server (volume `backups`).
+- Files: versioning is on, so a deleted or overwritten file can be recovered for 90 days.
+- Restore (test it once before going live, and then every few months):
+
+```sh
+dprod exec backup ls -lh /backups
+dprod stop web worker
+dprod exec backup pg_restore --clean --if-exists -d domik /backups/domik-<date>.dump
+dprod start web worker
+```
+
+For an older dump, copy it from the bucket into the container first:
+
+```sh
+dprod exec backup aws --region nbg1 --endpoint-url https://nbg1.your-objectstorage.com \
+  s3 cp s3://<backup bucket>/postgres/<file> /backups/
+```
+
+## 7. Monitoring
+
+Set up at least an uptime check on `https://slobid.si/api/health` (e.g. UptimeRobot, Better
+Stack) that emails or texts you. If the `worker` stops, auctions stop: their clocks, price
+drops and closing all run there. Check it with `dprod ps` and `dprod logs --tail 20 worker`.
+A failed backup logs `BACKUP FAILED` in `dprod logs backup`.
+
+## Other
+
+```sh
+dprod exec postgres psql -U domik                               # SQL shell
+dprod exec worker node dist/cli/verify-auction.js <auctionId>   # verify an auction's bid chain
+```
+
+Never run `dprod down -v`: `-v` deletes the database.
