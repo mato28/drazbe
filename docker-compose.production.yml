@@ -29,6 +29,7 @@ x-app-env: &app-env
   EMAIL_PROVIDER: resend
   RESEND_API_KEY: ${RESEND_API_KEY:?set RESEND_API_KEY}
   MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM}
+  OPERATOR_EMAIL: ${OPERATOR_EMAIL:-info@slobid.si}
   DSS_URL: http://dss:8080
   SIGNATURE_REQUIRE_QUALIFIED: 'true'
   # manual: no DSS running, the trustee checks signatures on sale contracts by hand.

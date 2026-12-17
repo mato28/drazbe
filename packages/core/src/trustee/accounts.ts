@@ -17,9 +17,10 @@ export interface TrusteeAccountResult {
  *   "Pozabljeno geslo" (the email OTP also verifies the address).
  * - An existing BIDDER account (the trustee registered first): promoted to TRUSTEE.
  * - An existing TRUSTEE or ADMIN, or a licence number already in use: refused.
+ * The trustee gets an email: set a password (new account) or log in (promoted account).
  */
 export async function createTrusteeAccount(
-  ctx: Pick<ServiceContext, 'uow' | 'clock'>,
+  ctx: Pick<ServiceContext, 'uow' | 'clock' | 'appUrl'>,
   input: TrusteeAccountInput,
 ): Promise<TrusteeAccountResult> {
   const taxId = input.taxId ? normalizeTaxId(input.taxId) : null;
@@ -68,6 +69,16 @@ export async function createTrusteeAccount(
       before: existing ? { userId: existing.id, role: existing.role } : undefined,
       after: { userId: user.id, email: user.email, licenseNumber: trustee.licenseNumber },
       at: now,
+    });
+    await repos.notificationsOutbox.enqueue({
+      template: 'trustee.account_created',
+      recipient: user.email,
+      payload: {
+        name: input.name,
+        newUser: !existing,
+        url: `${ctx.appUrl}${existing ? '/prijava?naprej=%2Fupravitelj' : '/pozabljeno-geslo'}`,
+      },
+      dedupeKey: `trustee-account-created:${trustee.id}`,
     });
     return { user, trustee, newUser: !existing };
   });

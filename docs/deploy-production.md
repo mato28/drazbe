@@ -148,9 +148,15 @@ dprod exec worker node dist/cli/create-trustee.js --email ana@primer.si --name "
   [--firm-reg 1234567000] [--tax-id SI12345679] [--address "Dunajska 1, 1000 Ljubljana"]
 ```
 
+Trustees ask for an account with the form at `/dostop-za-upravitelje` (linked from the home
+page and from the login page of the trustee area). Each request is emailed to `OPERATOR_EMAIL`
+(default `info@slobid.si`, which must be a real inbox); if delivery fails it stays in
+`notifications_outbox`. Check the licence on the Ministry of Justice list, then run the command
+above. It emails the trustee a link to set a password.
+
 The name must match the licence (it is also the name checked on signed contracts). A new account
-has no password: the trustee opens `https://<APP_HOST>/pozabljeno-geslo`, enters the email and
-sets a password with the emailed code. If the trustee already registered as a bidder with that
+has no password: the trustee gets an email with a link to `https://<APP_HOST>/pozabljeno-geslo`,
+enters the email and sets a password with the emailed code. If the trustee already registered as a bidder with that
 email, the account is promoted instead and keeps its password.
 
 **DSS** (automatic signature checks on uploaded signed sale contracts, ~1.3 GB RAM) is in the

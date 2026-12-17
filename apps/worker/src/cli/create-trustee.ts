@@ -64,21 +64,18 @@ const config = loadWorkerConfig();
 const handle = createDb(config.DATABASE_URL, { max: 1 });
 try {
   const r = await createTrusteeAccount(
-    { uow: createUnitOfWork(handle.db), clock: systemClock },
+    { uow: createUnitOfWork(handle.db), clock: systemClock, appUrl: config.APP_URL },
     parsed.data,
   );
   console.log(
     `${r.newUser ? 'Created' : 'Promoted existing account to'} trustee ${r.user.email} ` +
       `(licence ${r.trustee.licenseNumber}).`,
   );
-  if (r.newUser) {
-    console.log(
-      `Next: the trustee opens ${config.APP_URL}/pozabljeno-geslo, enters this email and sets a ` +
-        'password with the emailed code.',
-    );
-  } else {
-    console.log('The trustee logs in with their existing password and lands in the trustee area.');
-  }
+  console.log(
+    r.newUser
+      ? `Emailed the trustee a link to set a password (${config.APP_URL}/pozabljeno-geslo).`
+      : 'Emailed the trustee: log in with the existing password to reach the trustee area.',
+  );
 } catch (e) {
   if (e instanceof DomainError) {
     console.error(`Refused: ${e.message}`);

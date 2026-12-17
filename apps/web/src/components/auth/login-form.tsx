@@ -10,6 +10,7 @@ import { PageTitle, Panel } from '@/components/ui/panel';
 import { DASHBOARD_PATH } from '@/lib/areas';
 import { authClient, authErrorMessage } from '@/lib/auth-client';
 import { textField } from '@/lib/form';
+import { TRUSTEE_ACCESS_PATH } from '@/lib/site';
 import { FormError } from './form-error';
 
 export function LoginForm({ next }: { next: string | null }) {
@@ -75,12 +76,22 @@ export function LoginForm({ next }: { next: string | null }) {
       <Button type="submit" size="lg" disabled={pending} className="h-[56px] w-full text-base">
         {pending ? 'Prijavljanje …' : 'Prijava'}
       </Button>
-      <p className="text-center text-[15px] text-subtle">
-        Nimate računa?{' '}
-        <Link href="/registracija" className="font-semibold inline-link">
-          Odprite račun
-        </Link>
-      </p>
+      {next?.startsWith('/upravitelj') ? (
+        // Trustee accounts are opened by the operator (licence check), not by self-registration.
+        <p className="text-center text-[15px] text-subtle">
+          Ste stečajni upravitelj brez računa?{' '}
+          <Link href={TRUSTEE_ACCESS_PATH} className="font-semibold inline-link">
+            Zaprosite za dostop
+          </Link>
+        </p>
+      ) : (
+        <p className="text-center text-[15px] text-subtle">
+          Nimate računa?{' '}
+          <Link href="/registracija" className="font-semibold inline-link">
+            Odprite račun
+          </Link>
+        </p>
+      )}
     </form>
   );
 }

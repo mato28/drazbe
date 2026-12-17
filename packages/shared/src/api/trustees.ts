@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { phoneSchema } from './bidders';
 import { optionalText, requiredText } from './common';
 
 /**
@@ -26,3 +27,19 @@ export const trusteeAccountInputSchema = z.object({
   address: optionalText(300),
 });
 export type TrusteeAccountInput = z.infer<typeof trusteeAccountInputSchema>;
+
+/** "Dostop za upravitelje": a trustee asks the operator for an account (public form). */
+export const trusteeAccessRequestSchema = z.object({
+  name: requiredText(200),
+  email: z
+    .email({ error: 'Vnesite veljaven e-poštni naslov.' })
+    .trim()
+    .transform((v) => v.toLowerCase()),
+  phone: phoneSchema,
+  licenseNumber: optionalText(50),
+  firmName: optionalText(200),
+  message: optionalText(2000),
+  /** Honeypot: hidden from people, filled in by bots. A filled value drops the request. */
+  website: z.string().max(500).optional(),
+});
+export type TrusteeAccessRequest = z.infer<typeof trusteeAccessRequestSchema>;

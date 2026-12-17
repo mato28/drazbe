@@ -17,6 +17,8 @@ const LIMITERS = {
   publicList: new TokenBucketLimiter({ capacity: 30, refillPerSec: 2 }),
   /** VIES tax-number lookups, per user (VIES itself throttles busy clients). */
   vatLookup: new TokenBucketLimiter({ capacity: 10, refillPerSec: 0.2 }),
+  /** Public contact forms (trustee access requests), per IP: a few, then one per 10 minutes. */
+  contactForm: new TokenBucketLimiter({ capacity: 3, refillPerSec: 1 / 600 }),
 } as const;
 
 export type RateLimitName = keyof typeof LIMITERS;

@@ -34,6 +34,8 @@ export const serverConfigSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
   MAIL_FROM: z.string().min(1),
+  /** Operator's inbox: trustee access requests are sent here. */
+  OPERATOR_EMAIL: z.email().default('info@slobid.si'),
 
   /** EU DSS (signature validation) base URL; REST under /services/rest. */
   DSS_URL: z.url().default('http://localhost:8089'),

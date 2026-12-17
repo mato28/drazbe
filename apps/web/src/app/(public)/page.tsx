@@ -155,7 +155,7 @@ export default async function HomePage() {
               <div className="flex flex-wrap gap-3">
                 {DEMO_REQUEST_HREF && (
                   <Button asChild size="lg" className="rounded-xl px-6 text-base">
-                    <a href={DEMO_REQUEST_HREF}>Dogovorite se za predstavitev</a>
+                    <Link href={DEMO_REQUEST_HREF}>Dogovorite se za predstavitev</Link>
                   </Button>
                 )}
                 <Button asChild size="lg" variant="outline" className="rounded-xl px-6 text-base">

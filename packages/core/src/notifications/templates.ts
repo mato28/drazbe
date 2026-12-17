@@ -111,6 +111,16 @@ const templates = {
     url: z.string(),
     settingsUrl: z.string(),
   }),
+  'trustee.account_created': z.object({ name: z.string(), newUser: z.boolean(), url: z.string() }),
+  'trustee.access_requested': z.object({
+    name: z.string(),
+    email: z.string(),
+    phone: z.string(),
+    licenseNumber: z.string().nullable(),
+    firmName: z.string().nullable(),
+    message: z.string().nullable(),
+    receivedAt: z.string(),
+  }),
   'auction.new': z.object({
     lotTitle: z.string(),
     category: z.string(),
@@ -474,6 +484,47 @@ const renderers: Record<TemplateName, (payload: unknown) => RenderedEmail> = {
         `Razlog: ${p.reason}`,
       ],
       { label: 'Odpri dražbo', url: p.url },
+    );
+  },
+  'trustee.account_created': (payload) => {
+    const p = templates['trustee.account_created'].parse(payload);
+    return p.newUser
+      ? message(
+          'Vaš račun upravitelja je odprt',
+          [
+            'vaš račun stečajnega upravitelja na Slobidu je odprt.',
+            'Za prvo prijavo si nastavite geslo: odprite povezavo, vpišite ta e-poštni naslov in kodo, ki vam jo pošljemo.',
+          ],
+          { label: 'Nastavite geslo', url: p.url },
+        )
+      : message(
+          'Vaš račun je zdaj račun upravitelja',
+          [
+            'vaš račun na Slobidu je zdaj račun stečajnega upravitelja.',
+            'Prijavite se z obstoječim geslom in odprlo se vam bo okolje za upravitelje.',
+          ],
+          { label: 'Prijava', url: p.url },
+        );
+  },
+  'trustee.access_requested': (payload) => {
+    const p = templates['trustee.access_requested'].parse(payload);
+    const facts: [string, string][] = [
+      ['Ime', p.name],
+      ['E-pošta', p.email],
+      ['Telefon', p.phone],
+      ['Licenca', p.licenseNumber ?? '–'],
+      ['Družba', p.firmName ?? '–'],
+      ['Prejeto', p.receivedAt],
+    ];
+    return message(
+      `Prošnja za račun upravitelja: ${p.name}`,
+      [
+        'stečajni upravitelj prosi za dostop do Slobida.',
+        ...(p.message ? [`Sporočilo: ${p.message}`] : []),
+        'Licenco preverite na seznamu upraviteljev Ministrstva za pravosodje, nato račun odprete z ukazom create-trustee.',
+      ],
+      undefined,
+      facts,
     );
   },
   'deposit.refunded': (payload) => {

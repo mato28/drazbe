@@ -37,6 +37,7 @@ export * as statementSigningService from './registrations/signing';
 export type { StatementSigning } from './registrations/signing';
 export * as caseService from './cases/service';
 export { createTrusteeAccount, type TrusteeAccountResult } from './trustee/accounts';
+export { requestTrusteeAccess } from './trustee/access-requests';
 export * as documentService from './documents/service';
 export * as lotService from './lots/service';
 export * as publicService from './public/service';

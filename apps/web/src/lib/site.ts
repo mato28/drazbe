@@ -15,11 +15,14 @@ export const HOME_NAV = [
   { href: '#upravitelji', label: 'Za upravitelje' },
 ] as const;
 
-/**
- * Target of "Dogovorite se za predstavitev" on the home page. The design leaves it open; the button
- * stays hidden until there is a real contact (e.g. a mailto: link).
- */
-export const DEMO_REQUEST_HREF: string | null = null;
+/** Operator's contact address (footer, trustee access, demo requests). */
+export const CONTACT_EMAIL = 'info@slobid.si';
+
+/** Where trustees ask for an account (licence check, then the operator opens it). */
+export const TRUSTEE_ACCESS_PATH = '/dostop-za-upravitelje';
+
+/** Target of "Dogovorite se za predstavitev" on the home page (hidden when null). */
+export const DEMO_REQUEST_HREF: string | null = TRUSTEE_ACCESS_PATH;
 
 export const LEGAL_NAV = [
   { href: '/pogoji-uporabe', label: 'Splošni pogoji' },
