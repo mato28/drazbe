@@ -121,6 +121,9 @@ export function ResetPasswordForm() {
         </p>
       </div>
       <Panel>
+        {/* For password managers: the account this new password belongs to. Without it they
+            treat the code field as the username and fill the email into it. */}
+        <input type="text" name="username" autoComplete="username" value={email} readOnly hidden />
         <div className="grid gap-1.5">
           <Label htmlFor="otp">Koda</Label>
           <Input
@@ -128,6 +131,11 @@ export function ResetPasswordForm() {
             name="otp"
             inputMode="numeric"
             autoComplete="one-time-code"
+            // Password managers: not a username or password field.
+            data-1p-ignore
+            data-lpignore="true"
+            data-bwignore
+            data-form-type="other"
             pattern="[0-9]{6}"
             maxLength={6}
             required

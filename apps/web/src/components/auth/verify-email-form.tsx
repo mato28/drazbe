@@ -60,6 +60,11 @@ export function VerifyEmailForm({ email }: { email: string }) {
             name="otp"
             inputMode="numeric"
             autoComplete="one-time-code"
+            // Password managers: not a username or password field.
+            data-1p-ignore
+            data-lpignore="true"
+            data-bwignore
+            data-form-type="other"
             pattern="[0-9]{6}"
             maxLength={6}
             required
