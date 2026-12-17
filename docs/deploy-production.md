@@ -128,7 +128,7 @@ alias dprod='docker compose --env-file .env.production -f docker-compose.product
 docker volume create slobid-prod-postgres-data   # once: the database volume, outside compose
 dprod run --rm s3-init                # bucket settings; prints "buckets ready"
 dprod pull
-dprod build dss                       # several minutes, once
+dprod --profile dss build dss         # optional: several minutes, once (see DSS below)
 dprod up -d
 dprod logs -f web worker
 ```
@@ -142,6 +142,11 @@ Check:
 
 There is no seed in production. **Not built yet:** a command that creates a trustee account
 (today trustees exist only in the demo seed). It is needed before the first trustee can log in.
+
+**DSS** (signature checks on uploaded signed sale contracts, ~1.3 GB RAM) is in the `dss`
+profile. Nothing else needs it. Start it when the first contract is to be signed, or always on
+a server with enough memory: `dprod --profile dss up -d`. Without it, that upload alone answers
+that the signature service is unavailable.
 
 ## 5. Updates
 

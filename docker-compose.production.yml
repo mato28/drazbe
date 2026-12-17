@@ -109,9 +109,12 @@ services:
     networks: [default]
     restart: unless-stopped
 
-  # EU DSS: validates qualified signatures on signed statements and contracts (~1.5 GB RAM;
-  # the first build takes several minutes).
+  # EU DSS: validates qualified signatures on uploaded signed sale contracts (~1.3 GB RAM; the
+  # first build takes several minutes). Nothing else needs it: without it, only that upload says
+  # the signature service is unavailable. Optional while memory is short:
+  #   docker compose --profile dss up -d
   dss:
+    profiles: ['dss']
     build:
       context: https://github.com/esig/dss-demonstrations.git#6.5.1
     # Same image name as staging, so a server running both builds it only once.
