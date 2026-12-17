@@ -216,33 +216,9 @@ services:
     networks: [default]
     restart: unless-stopped
 
-  # Reverse proxy with Let's Encrypt, for a fresh server with no Traefik yet:
-  #   docker network create traefik
-  #   docker compose ... --profile proxy up -d
-  # Leave it off on a server that already runs Traefik (as the staging VPS does).
-  traefik:
-    image: traefik:v3.6
-    profiles: ['proxy']
-    command:
-      - --providers.docker=true
-      - --providers.docker.exposedbydefault=false
-      - --providers.docker.network=${TRAEFIK_NETWORK}
-      - --entrypoints.web.address=:80
-      - --entrypoints.web.http.redirections.entrypoint.to=${TRAEFIK_ENTRYPOINT}
-      - --entrypoints.web.http.redirections.entrypoint.scheme=https
-      - --entrypoints.${TRAEFIK_ENTRYPOINT}.address=:443
-      - --certificatesresolvers.${TRAEFIK_CERTRESOLVER}.acme.email=${ACME_EMAIL:-}
-      - --certificatesresolvers.${TRAEFIK_CERTRESOLVER}.acme.storage=/letsencrypt/acme.json
-      - --certificatesresolvers.${TRAEFIK_CERTRESOLVER}.acme.httpchallenge.entrypoint=web
-    ports: ['80:80', '443:443']
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - letsencrypt:/letsencrypt
-    networks: [traefik]
-    restart: unless-stopped
-
 networks:
   default: {}
+  # The Traefik already running on the server (shared with the other apps there).
   traefik:
     external: true
     name: ${TRAEFIK_NETWORK}
@@ -253,4 +229,3 @@ volumes:
   postgres-data:
     external: true
     name: slobid-prod-postgres-data
-  letsencrypt:

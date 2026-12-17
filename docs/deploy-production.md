@@ -14,8 +14,9 @@ experiment can never touch real auctions. Same images as staging, different sett
 | DB backups       | manual                     | daily to a second bucket in another location   |
 
 Stack (`docker-compose.production.yml`): `postgres`, `migrate` (one-shot) → `web` + `worker`,
-`dss`, `backup`, and two optional services: `s3-init` (bucket settings, run once) and
-`traefik` (`--profile proxy`, for a server without a proxy).
+`dss`, `backup`, and `s3-init` (bucket settings, run once). There is no proxy in the stack: it
+uses the Traefik already running on the server (`TRAEFIK_*` in the env file). A new server needs
+a Traefik with a Let's Encrypt resolver first.
 
 ## Before the first deploy
 
@@ -59,8 +60,6 @@ Differences from the steps below:
   TRAEFIK_ENTRYPOINT=web-secure
   TRAEFIK_CERTRESOLVER=le
   ```
-
-- **Step 4:** skip `docker network create traefik` and start without `--profile proxy`.
 
 Rules while both run on one server:
 
@@ -127,11 +126,10 @@ Actions → docker (the run must be green).
 alias dprod='docker compose --env-file .env.production -f docker-compose.production.yml'
 
 docker volume create slobid-prod-postgres-data   # once: the database volume, outside compose
-docker network create traefik         # only with the bundled proxy
 dprod run --rm s3-init                # bucket settings; prints "buckets ready"
 dprod pull
 dprod build dss                       # several minutes, once
-dprod --profile proxy up -d           # without --profile proxy if Traefik already runs
+dprod up -d
 dprod logs -f web worker
 ```
 
