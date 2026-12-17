@@ -34,7 +34,7 @@ These are not code tasks, and production must not open without them:
 ## 0. Pilot: on the staging server
 
 For the start, production may run on the staging VPS (`49.12.206.130`) next to staging. They stay
-separate: own folder, own compose project (`domik-production` vs `domik-staging`), own database
+separate: own folder, own compose project (`slobid-production` vs `domik-staging`), own database
 and volumes, own buckets, own Traefik router names. `dstg down -v` cannot touch production.
 
 Differences from the steps below:
@@ -169,7 +169,7 @@ live:** check the trustee portal first. To roll back, set the previous `IMAGE_TA
 ```sh
 dprod exec backup ls -lh /backups
 dprod stop web worker
-dprod exec backup pg_restore --clean --if-exists -d domik /backups/domik-<date>.dump
+dprod exec backup pg_restore --clean --if-exists -d slobid /backups/slobid-<date>.dump
 dprod start web worker
 ```
 
@@ -190,7 +190,7 @@ A failed backup logs `BACKUP FAILED` in `dprod logs backup`.
 ## Other
 
 ```sh
-dprod exec postgres psql -U domik                               # SQL shell
+dprod exec postgres psql -U slobid                               # SQL shell
 dprod exec worker node dist/cli/verify-auction.js <auctionId>   # verify an auction's bid chain
 ```
 

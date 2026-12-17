@@ -7,13 +7,13 @@
 #
 # Differences from staging, on purpose: no demo data, no seed, no test inbox, no local S3,
 # qualified signatures required, pages indexable by search engines.
-name: domik-production
+name: slobid-production
 
 x-app-env: &app-env
   NODE_ENV: production
   LOG_LEVEL: ${LOG_LEVEL:-info}
   APP_URL: https://${APP_HOST:?set APP_HOST}
-  DATABASE_URL: postgres://domik:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/domik
+  DATABASE_URL: postgres://slobid:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/slobid
   BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
   # Hetzner Object Storage, virtual-hosted URLs (https://<bucket>.<location>.your-objectstorage.com).
   S3_ENDPOINT: https://${S3_LOCATION:-fsn1}.your-objectstorage.com
@@ -43,9 +43,9 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: domik
+      POSTGRES_USER: slobid
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: domik
+      POSTGRES_DB: slobid
       TZ: UTC
       PGTZ: UTC
     volumes:
@@ -53,7 +53,7 @@ services:
     networks: [default]
     restart: unless-stopped
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U domik -d domik']
+      test: ['CMD-SHELL', 'pg_isready -U slobid -d slobid']
       interval: 5s
       timeout: 5s
       retries: 20
@@ -114,6 +114,7 @@ services:
   dss:
     build:
       context: https://github.com/esig/dss-demonstrations.git#6.5.1
+    # Same image name as staging, so a server running both builds it only once.
     image: domik/dss-demo-webapp:6.5.1
     environment:
       JAVA_OPTS: -Xmx1g
@@ -163,9 +164,9 @@ services:
     image: postgres:16-alpine
     environment:
       PGHOST: postgres
-      PGUSER: domik
+      PGUSER: slobid
       PGPASSWORD: ${POSTGRES_PASSWORD}
-      PGDATABASE: domik
+      PGDATABASE: slobid
       AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
       AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
       AWS_REQUEST_CHECKSUM_CALCULATION: WHEN_REQUIRED
@@ -181,11 +182,11 @@ services:
         cat > /usr/local/bin/backup <<'EOF'
         #!/bin/sh
         set -e
-        file="/backups/domik-$$(date -u +%Y-%m-%dT%H%M%SZ).dump"
+        file="/backups/slobid-$$(date -u +%Y-%m-%dT%H%M%SZ).dump"
         pg_dump -Fc -f "$$file"
         aws --region "$$BACKUP_LOCATION" --endpoint-url "https://$$BACKUP_LOCATION.your-objectstorage.com" \
           s3 cp "$$file" "s3://$$BACKUP_BUCKET/postgres/$$(basename "$$file")" --only-show-errors
-        find /backups -name 'domik-*.dump' -mtime +7 -delete
+        find /backups -name 'slobid-*.dump' -mtime +7 -delete
         echo "$$(date -u +%FT%TZ) backup ok: $$(basename "$$file") ($$(du -h "$$file" | cut -f1))"
         EOF
         chmod +x /usr/local/bin/backup
