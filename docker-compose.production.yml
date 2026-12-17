@@ -118,6 +118,8 @@ services:
   #   docker compose --profile dss up -d
   dss:
     profiles: ['dss']
+    # Built on the server, never pulled: `docker compose pull` skips it.
+    pull_policy: build
     build:
       context: https://github.com/esig/dss-demonstrations.git#6.5.1
     # Same image name as staging, so a server running both builds it only once.
