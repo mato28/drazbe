@@ -40,7 +40,14 @@ x-app-env: &app-env
   TSA_CA_CERT_FILE: /run/tsa/ca.pem
   ALLOW_DEMO_DATA: 'false'
 
-x-tsa-ca: &tsa-ca ./tsa-ca.pem:/run/tsa/ca.pem:ro
+# Refuse to start if tsa-ca.pem is missing, instead of Docker creating an empty directory.
+x-tsa-ca: &tsa-ca
+  type: bind
+  source: ./tsa-ca.pem
+  target: /run/tsa/ca.pem
+  read_only: true
+  bind:
+    create_host_path: false
 
 services:
   postgres:
