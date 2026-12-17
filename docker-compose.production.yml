@@ -83,6 +83,14 @@ services:
       - traefik.http.routers.slobid-web.entrypoints=${TRAEFIK_ENTRYPOINT}
       - traefik.http.routers.slobid-web.tls.certresolver=${TRAEFIK_CERTRESOLVER}
       - traefik.http.services.slobid-web.loadbalancer.server.port=3000
+      # www.<domain> -> <domain>, permanent redirect.
+      - traefik.http.routers.slobid-www.rule=Host(`www.${APP_HOST}`)
+      - traefik.http.routers.slobid-www.entrypoints=${TRAEFIK_ENTRYPOINT}
+      - traefik.http.routers.slobid-www.tls.certresolver=${TRAEFIK_CERTRESOLVER}
+      - traefik.http.routers.slobid-www.middlewares=slobid-www-redirect
+      - traefik.http.middlewares.slobid-www-redirect.redirectregex.regex=^https://www\.(.*)
+      - traefik.http.middlewares.slobid-www-redirect.redirectregex.replacement=https://$${1}
+      - traefik.http.middlewares.slobid-www-redirect.redirectregex.permanent=true
       # Own middleware name: Traefik middleware names are shared by every app on the server.
       - traefik.http.routers.slobid-web.middlewares=slobid-headers
       - traefik.http.middlewares.slobid-headers.headers.stsSeconds=31536000
