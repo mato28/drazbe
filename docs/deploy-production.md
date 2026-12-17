@@ -162,22 +162,15 @@ live:** check the trustee portal first. To roll back, set the previous `IMAGE_TA
 ## 6. Backups and restore
 
 - Daily at `BACKUP_HOUR_UTC` (default 02:00 UTC) to `s3://BACKUP_BUCKET/postgres/`, kept 35
-  days. The last 7 days also stay on the server (volume `backups`).
+  days. Nothing is kept on the server: each dump is deleted as soon as it is uploaded.
 - Files: versioning is on, so a deleted or overwritten file can be recovered for 90 days.
 - Restore (test it once before going live, and then every few months):
 
 ```sh
-dprod exec backup ls -lh /backups
+dprod exec backup list                       # dumps in the bucket
 dprod stop web worker
-dprod exec backup pg_restore --clean --if-exists -d slobid /backups/slobid-<date>.dump
+dprod exec backup restore slobid-<date>.dump # downloads it and loads it into the database
 dprod start web worker
-```
-
-For an older dump, copy it from the bucket into the container first:
-
-```sh
-dprod exec backup aws --region nbg1 --endpoint-url https://nbg1.your-objectstorage.com \
-  s3 cp s3://<backup bucket>/postgres/<file> /backups/
 ```
 
 ## 7. Monitoring

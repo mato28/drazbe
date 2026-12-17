@@ -158,8 +158,8 @@ services:
     profiles: ['init']
     restart: 'no'
 
-  # Daily database dump to the backup bucket (another Hetzner location than the files).
-  # Run one now:  docker compose ... exec backup backup
+  # Daily database dump to the backup bucket (another Hetzner location than the files); nothing
+  # is kept on the server. Commands:  docker compose exec backup backup | list | restore <name>
   backup:
     image: postgres:16-alpine
     environment:
@@ -179,17 +179,30 @@ services:
       - |
         set -e
         apk add --no-cache aws-cli >/dev/null
-        cat > /usr/local/bin/backup <<'EOF'
+        S3="aws --region $$BACKUP_LOCATION --endpoint-url https://$$BACKUP_LOCATION.your-objectstorage.com s3"
+        # backup: dump to a temporary file, upload, delete. Nothing stays on the server.
+        cat > /usr/local/bin/backup <<EOF
         #!/bin/sh
         set -e
-        file="/backups/slobid-$$(date -u +%Y-%m-%dT%H%M%SZ).dump"
-        pg_dump -Fc -f "$$file"
-        aws --region "$$BACKUP_LOCATION" --endpoint-url "https://$$BACKUP_LOCATION.your-objectstorage.com" \
-          s3 cp "$$file" "s3://$$BACKUP_BUCKET/postgres/$$(basename "$$file")" --only-show-errors
-        find /backups -name 'slobid-*.dump' -mtime +7 -delete
-        echo "$$(date -u +%FT%TZ) backup ok: $$(basename "$$file") ($$(du -h "$$file" | cut -f1))"
+        name="slobid-\$$(date -u +%Y-%m-%dT%H%M%SZ).dump"
+        trap 'rm -f "/tmp/\$$name"' EXIT
+        pg_dump -Fc -f "/tmp/\$$name"
+        size=\$$(du -h "/tmp/\$$name" | cut -f1)
+        $$S3 cp "/tmp/\$$name" "s3://$$BACKUP_BUCKET/postgres/\$$name" --only-show-errors
+        echo "\$$(date -u +%FT%TZ) backup ok: \$$name (\$$size)"
         EOF
-        chmod +x /usr/local/bin/backup
+        # list: dumps in the bucket. restore <name>: download one and load it (stop web + worker first).
+        printf '#!/bin/sh\n%s ls s3://%s/postgres/\n' "$$S3" "$$BACKUP_BUCKET" > /usr/local/bin/list
+        cat > /usr/local/bin/restore <<EOF
+        #!/bin/sh
+        set -e
+        [ -n "\$$1" ] || { echo "usage: restore <name from list>"; exit 1; }
+        trap 'rm -f "/tmp/\$$1"' EXIT
+        $$S3 cp "s3://$$BACKUP_BUCKET/postgres/\$$1" "/tmp/\$$1" --only-show-errors
+        pg_restore --clean --if-exists -d "\$$PGDATABASE" "/tmp/\$$1"
+        echo "restored \$$1"
+        EOF
+        chmod +x /usr/local/bin/backup /usr/local/bin/list /usr/local/bin/restore
         echo "backups daily at $$BACKUP_HOUR_UTC:00 UTC to s3://$$BACKUP_BUCKET/postgres/"
         while true; do
           now=$$(date -u +%s)
@@ -198,8 +211,6 @@ services:
           sleep $$(( next - now ))
           backup || echo "$$(date -u +%FT%TZ) BACKUP FAILED"
         done
-    volumes:
-      - backups:/backups
     depends_on:
       postgres: { condition: service_healthy }
     networks: [default]
@@ -242,5 +253,4 @@ volumes:
   postgres-data:
     external: true
     name: slobid-prod-postgres-data
-  backups:
   letsencrypt:
