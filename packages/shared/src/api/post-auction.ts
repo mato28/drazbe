@@ -85,6 +85,8 @@ export const signatureCheckDtoSchema = z.object({
   ok: z.boolean(),
   checkedAt: z.string(),
   requireQualified: z.boolean(),
+  /** Not checked automatically: the trustee checks the signatures by hand. */
+  manual: z.boolean().optional(),
   problems: z.array(z.string()),
   signatures: z.array(
     z.object({

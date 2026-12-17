@@ -9,7 +9,11 @@ import { detectFileType } from '../documents/file-type';
 import { DomainError, notFound, validationError } from '../errors';
 import { formatTimestamp } from './report';
 import { fillContractTemplate } from './contract';
-import { evaluateSignatures, type SignatureCheck } from './../signatures/policy';
+import {
+  evaluateSignatures,
+  manualSignatureCheck,
+  type SignatureCheck,
+} from './../signatures/policy';
 import { bidderAuctionUrl, trusteeAuctionUrl } from './settlement';
 import { addDays, saleAmounts } from './terms';
 import { requireTrustee } from '../trustee/access';
@@ -286,6 +290,7 @@ async function checkSignatures(
   file: { bytes: Uint8Array; filename: string },
   expected: string[],
 ): Promise<SignatureCheck> {
+  if (ctx.signaturePolicy.manual) return manualSignatureCheck(ctx.signaturePolicy, ctx.clock.now());
   let report;
   try {
     report = await ctx.signatures.validate(file);

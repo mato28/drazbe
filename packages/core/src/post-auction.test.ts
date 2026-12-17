@@ -409,6 +409,44 @@ describe('post-auction: other outcomes', () => {
     expect(sales.allowedSteps('PRICE_PAID', 'REAL_ESTATE')).toEqual(['TRANSFER_PROPOSED']);
   });
 
+  it('manual signature checks: uploads accepted unchecked, marked for the trustee to check', async () => {
+    const f = await endedAuction();
+    await generateAuctionReports(h.ctx, f.auction.id);
+    await sales.generateContract(h.ctx, f.trustee, f.auction.id);
+    const ctx = { ...h.ctx, signaturePolicy: { requireQualified: true, manual: true } };
+    const calls = h.signatures.calls.length;
+    h.signatures.report = { signatures: [] }; // would be rejected by an automatic check
+
+    // Still only PDFs.
+    expect(
+      (
+        await domainError(
+          sales.uploadBuyerSignedContract(ctx, f.buyer, f.auction.id, {
+            bytes: new Uint8Array([1, 2, 3]),
+            filename: 'x.pdf',
+          }),
+        )
+      ).code,
+    ).toBe('VALIDATION');
+
+    const buyerSigned = await sales.uploadBuyerSignedContract(
+      ctx,
+      f.buyer,
+      f.auction.id,
+      pdf('kupec'),
+    );
+    expect(buyerSigned.check).toMatchObject({ ok: true, manual: true, signatures: [] });
+    const signed = await sales.uploadTrusteeSignedContract(
+      ctx,
+      f.trustee,
+      f.auction.id,
+      pdf('obe'),
+    );
+    expect(signed.sale).toMatchObject({ status: 'CONTRACT_SIGNED', signedOnPaper: false });
+    expect(signed.sale.signedCheck).toMatchObject({ manual: true });
+    expect(h.signatures.calls.length).toBe(calls); // the validator was never asked
+  });
+
   it('contract signed on paper: scan + signing date conclude the contract', async () => {
     const f = await endedAuction();
     await generateAuctionReports(h.ctx, f.auction.id);

@@ -42,6 +42,12 @@ export const serverConfigSchema = z.object({
    * development only, so contracts signed with test certificates are accepted.
    */
   SIGNATURE_REQUIRE_QUALIFIED: z.stringbool().default(true),
+  /**
+   * How signatures on uploaded signed sale contracts are checked: `dss` (automatically, EU DSS
+   * at DSS_URL) or `manual` (no DSS running: uploads are accepted, marked unchecked, and the
+   * trustee checks the signatures by hand).
+   */
+  SIGNATURE_VALIDATION: z.enum(['dss', 'manual']).default('dss'),
 
   /**
    * Trusted time-stamping of bids (RFC 3161). `none` disables it (tests, offline dev).

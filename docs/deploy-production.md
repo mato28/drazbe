@@ -143,10 +143,11 @@ Check:
 There is no seed in production. **Not built yet:** a command that creates a trustee account
 (today trustees exist only in the demo seed). It is needed before the first trustee can log in.
 
-**DSS** (signature checks on uploaded signed sale contracts, ~1.3 GB RAM) is in the `dss`
-profile. Nothing else needs it. Start it when the first contract is to be signed, or always on
-a server with enough memory: `dprod --profile dss up -d`. Without it, that upload alone answers
-that the signature service is unavailable.
+**DSS** (automatic signature checks on uploaded signed sale contracts, ~1.3 GB RAM) is in the
+`dss` profile and off by default: `SIGNATURE_VALIDATION=manual`, so contracts are accepted,
+marked "not checked automatically", and the trustee checks the signatures by hand. To switch to
+automatic checks: `dprod --profile dss up -d`, then `SIGNATURE_VALIDATION=dss` in the env file
+and `dprod up -d`.
 
 ## 5. Updates
 

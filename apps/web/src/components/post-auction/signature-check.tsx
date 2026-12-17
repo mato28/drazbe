@@ -11,6 +11,18 @@ const QUALIFICATION: Record<string, string> = {
 
 /** Result of the EU DSS check of an uploaded signed contract. */
 export function SignatureCheckView({ check }: { check: SignatureCheckDto }) {
+  if (check.manual) {
+    return (
+      <div className="grid gap-1.5 text-sm">
+        <div>
+          <Badge variant="warning">Podpisi niso bili samodejno preverjeni</Badge>
+        </div>
+        <p className="text-muted-foreground">
+          Upravitelj podpise preveri sam, na primer v programu Adobe Acrobat Reader.
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="grid gap-1.5 text-sm">
       <div className="flex flex-wrap items-center gap-2">

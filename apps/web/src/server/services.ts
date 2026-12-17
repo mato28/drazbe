@@ -56,7 +56,10 @@ export function serviceContext(): ServiceContext {
     appUrl: serverConfig().APP_URL.replace(/\/$/, ''),
     pdf: { render: renderDocumentPdf },
     signatures: new DssSignatureValidator(serverConfig().DSS_URL),
-    signaturePolicy: { requireQualified: serverConfig().SIGNATURE_REQUIRE_QUALIFIED },
+    signaturePolicy: {
+      requireQualified: serverConfig().SIGNATURE_REQUIRE_QUALIFIED,
+      manual: serverConfig().SIGNATURE_VALIDATION === 'manual',
+    },
     vat: vatRegistry,
     timestampTrust: tsaRoots(),
   };

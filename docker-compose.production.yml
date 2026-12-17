@@ -31,6 +31,9 @@ x-app-env: &app-env
   MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM}
   DSS_URL: http://dss:8080
   SIGNATURE_REQUIRE_QUALIFIED: 'true'
+  # manual: no DSS running, the trustee checks signatures on sale contracts by hand.
+  # dss: checked automatically (start DSS first: --profile dss).
+  SIGNATURE_VALIDATION: ${SIGNATURE_VALIDATION:-manual}
   # Qualified TSA (EU Trusted List), e.g. SI-TSA. Its root certificate is mounted from ./tsa-ca.pem.
   TSA_PROVIDER: rfc3161
   TSA_URL: ${TSA_URL:?set TSA_URL to the qualified TSA}

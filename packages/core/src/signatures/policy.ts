@@ -7,6 +7,11 @@ export interface SignaturePolicy {
    * as long as it is cryptographically intact — so test certificates can be used.
    */
   requireQualified: boolean;
+  /**
+   * No automatic check (no DSS running yet): uploads are accepted, marked unchecked, and the
+   * trustee checks the signatures by hand before counter-signing.
+   */
+  manual?: boolean;
 }
 
 /** Stored with the uploaded document: what was checked, when, and why it passed or failed. */
@@ -14,6 +19,8 @@ export interface SignatureCheck {
   ok: boolean;
   checkedAt: string;
   requireQualified: boolean;
+  /** Not checked automatically: the trustee checks the signatures by hand. */
+  manual?: boolean;
   problems: string[];
   signatures: {
     signedBy: string | null;
@@ -66,6 +73,19 @@ export function signatureProblem(s: SignatureInfo, policy: SignaturePolicy): str
   const intact =
     s.indication === 'INDETERMINATE' && UNTRUSTED_BUT_INTACT.has(s.subIndication ?? '');
   return passed || intact ? null : `Podpisa (${who}) ni bilo mogoče potrditi.`;
+}
+
+// LEGAL-REVIEW: signatures checked by the trustee by hand (manual mode) — see docs/legal-review.md
+/** Record for an upload in manual mode: nothing was checked automatically. */
+export function manualSignatureCheck(policy: SignaturePolicy, now: Date): SignatureCheck {
+  return {
+    ok: true,
+    checkedAt: now.toISOString(),
+    requireQualified: policy.requireQualified,
+    manual: true,
+    problems: [],
+    signatures: [],
+  };
 }
 
 // LEGAL-REVIEW: QES requirement and signer identification by name — see docs/legal-review.md
