@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "verify-auction": "tsx --env-file-if-exists=../../.env src/cli/verify-auction.ts",
-    "demo-auction": "tsx --env-file-if-exists=../../.env src/cli/demo-auction.ts"
+    "demo-auction": "tsx --env-file-if-exists=../../.env src/cli/demo-auction.ts",
+    "create-trustee": "tsx --env-file-if-exists=../../.env src/cli/create-trustee.ts"
   },
   "dependencies": {
     "@domik/core": "workspace:*",

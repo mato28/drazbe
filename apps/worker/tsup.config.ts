@@ -8,6 +8,7 @@ export default defineConfig({
     'src/cli/verify-auction.ts',
     'src/cli/migrate.ts',
     'src/cli/seed.ts',
+    'src/cli/create-trustee.ts',
     'src/cli/demo-auction.ts',
     'src/cli/demo-bot.ts',
   ],

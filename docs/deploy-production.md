@@ -140,8 +140,18 @@ Check:
 - The worker log shows `email via Resend API` and regular `heartbeat` lines.
 - `dprod exec backup backup` prints `backup ok`, and the file is in the backup bucket.
 
-There is no seed in production. **Not built yet:** a command that creates a trustee account
-(today trustees exist only in the demo seed). It is needed before the first trustee can log in.
+There is no seed in production. Trustee accounts are created by the operator:
+
+```sh
+dprod exec worker node dist/cli/create-trustee.js --email ana@primer.si --name "Ana Novak" \
+  --license SU-0123/2019 [--license-date 2019-04-01] [--firm "Novak d.o.o."] \
+  [--firm-reg 1234567000] [--tax-id SI12345679] [--address "Dunajska 1, 1000 Ljubljana"]
+```
+
+The name must match the licence (it is also the name checked on signed contracts). A new account
+has no password: the trustee opens `https://<APP_HOST>/pozabljeno-geslo`, enters the email and
+sets a password with the emailed code. If the trustee already registered as a bidder with that
+email, the account is promoted instead and keeps its password.
 
 **DSS** (automatic signature checks on uploaded signed sale contracts, ~1.3 GB RAM) is in the
 `dss` profile and off by default: `SIGNATURE_VALIDATION=manual`, so contracts are accepted,

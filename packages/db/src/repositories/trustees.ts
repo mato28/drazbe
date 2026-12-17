@@ -17,6 +17,9 @@ export function trusteesRepository(db: Executor) {
     async findByUserId(userId: string): Promise<TrusteeRow | undefined> {
       return db.query.trustees.findFirst({ where: eq(trustees.userId, userId) });
     },
+    async findByLicenseNumber(licenseNumber: string): Promise<TrusteeRow | undefined> {
+      return db.query.trustees.findFirst({ where: eq(trustees.licenseNumber, licenseNumber) });
+    },
     async markVerified(id: string, at: Date): Promise<TrusteeRow | undefined> {
       const [row] = await db
         .update(trustees)
